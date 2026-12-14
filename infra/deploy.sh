@@ -32,7 +32,9 @@ CAE=cae-codeguard-${SUFFIX}
 KV=kv-codeguard-${SUFFIX}
 IDENTITY=id-codeguard-${SUFFIX}
 STORAGE=stcodeguard${SUFFIX}
-TAG=$(git rev-parse --short=12 HEAD)
+# Tag images with the last commit that changed what goes into them, so infra-only
+# commits do not rebuild anything.
+TAG=${TAG:-$(git log -1 --format=%h --abbrev=12 -- common rag services mcp_servers)}
 OUT=.deploy
 
 IMAGES=(
@@ -110,8 +112,9 @@ exists az storage account show -n "$STORAGE" -g "$RG" ||
     --kind StorageV2 --min-tls-version TLS1_2 --allow-blob-public-access false -o none
 ST_KEY=$(az storage account keys list -n "$STORAGE" -g "$RG" --query "[0].value" -o tsv)
 for share in work state; do
-  exists az storage share-rm show --storage-account "$STORAGE" -n "$share" ||
-    az storage share-rm create --storage-account "$STORAGE" -n "$share" --quota 10 -o none
+  exists az storage share-rm show -g "$RG" --storage-account "$STORAGE" -n "$share" ||
+    az storage share-rm create -g "$RG" --storage-account "$STORAGE" -n "$share" --quota 10 \
+      -o none
   az containerapp env storage set -n "$CAE" -g "$RG" --storage-name "$share-share" \
     --azure-file-account-name "$STORAGE" --azure-file-account-key "$ST_KEY" \
     --azure-file-share-name "$share" --access-mode ReadWrite -o none
