@@ -1,0 +1,23 @@
+# The project follows its own rules: lint, format and secret-scan every commit.
+# Run `pre-commit autoupdate` to move these hooks to their latest releases.
+repos:
+  - repo: https://github.com/astral-sh/ruff-pre-commit
+    rev: v0.8.0
+    hooks:
+      - id: ruff
+        args: [--fix]
+      - id: ruff-format
+  - repo: https://github.com/gitleaks/gitleaks
+    rev: v8.21.2
+    hooks:
+      - id: gitleaks
+  - repo: https://github.com/pre-commit/pre-commit-hooks
+    rev: v5.0.0
+    hooks:
+      - id: check-yaml
+      - id: check-toml
+      - id: end-of-file-fixer
+        exclude: ^evaluation/seeded_repo/
+      - id: trailing-whitespace
+        exclude: ^evaluation/seeded_repo/
+      - id: check-added-large-files

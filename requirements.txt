@@ -1,0 +1,21 @@
+# Shared runtime dependencies for CodeGuardian AI services.
+# Each service's Dockerfile pins exact versions (Phase 12); these are the lower bounds.
+
+# Phase 2: shared schema, configuration and logging
+pydantic>=2.7
+pydantic-settings>=2.3
+
+# Later phases (installed when that phase starts)
+# fastapi>=0.115            # Phase 8-10: service APIs and webhook
+# uvicorn>=0.30
+# httpx>=0.27
+# mcp>=1.2                  # Phase 3: MCP servers and clients
+# langchain>=0.3            # Phase 5: agents
+# langchain-openai>=0.2
+# langgraph>=0.2            # Phase 8: orchestration
+# openai>=1.50
+# azure-identity>=1.17      # Phase 1+: managed identity
+# azure-search-documents>=11.5   # Phase 4: RAG
+# azure-cosmos>=4.7         # Phase 7: memory
+# azure-storage-blob>=12.22 # reports
+# azure-keyvault-secrets>=4.8

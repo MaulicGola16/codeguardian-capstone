@@ -1,0 +1,71 @@
+"""Configuration loader (project guide, Appendix B).
+
+Values come from environment variables. Locally a .env file fills them in; in
+Azure, Container Apps sets them and secrets arrive as Key Vault references.
+"""
+
+from __future__ import annotations
+
+from functools import lru_cache
+
+from pydantic import Field, SecretStr
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+
+class Settings(BaseSettings):
+    model_config = SettingsConfigDict(env_file=".env", env_file_encoding="utf-8", extra="ignore")
+
+    # Azure OpenAI
+    aoai_endpoint: str | None = None
+    aoai_api_version: str | None = None
+    chat_deployment: str = "chat"
+    embed_deployment: str = "embed"
+
+    # Azure AI Search
+    search_endpoint: str | None = None
+    search_index: str = "security-knowledge"
+
+    # Cosmos DB
+    cosmos_endpoint: str | None = None
+    cosmos_db: str = "codeguardian"
+
+    # Blob Storage
+    blob_account_url: str | None = None
+    report_container: str = "reports"
+
+    # Key Vault
+    keyvault_url: str | None = None
+
+    # GitHub (secrets: never logged, never printed)
+    webhook_secret: SecretStr | None = None
+    github_app_id: str | None = None
+    github_private_key: SecretStr | None = None
+
+    # MCP servers
+    repo_mcp_url: str | None = None
+    analysis_mcp_url: str | None = None
+    github_mcp_url: str | None = None
+
+    # A2A agents
+    scanner_a2a_url: str | None = None
+    validator_a2a_url: str | None = None
+    report_a2a_url: str | None = None
+    report_validator_a2a_url: str | None = None
+    prgate_a2a_url: str | None = None
+
+    # Foundry Agent Service
+    foundry_project_endpoint: str | None = None
+    foundry_agent_id: str | None = None
+
+    # Safety and cost limits
+    max_files: int = Field(default=200, ge=1)
+    max_tokens_per_file: int = Field(default=6000, ge=100)
+    scan_timeout_seconds: int = Field(default=600, ge=10)
+
+    log_level: str = "INFO"
+
+
+@lru_cache
+def get_settings() -> Settings:
+    """Settings are read once per process; call get_settings.cache_clear() in tests."""
+    return Settings()

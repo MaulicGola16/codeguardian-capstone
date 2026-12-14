@@ -1,0 +1,82 @@
+"""Structured JSON logging with secret masking and a scan correlation id.
+
+Every log line is one JSON object, so Log Analytics can query it. The scan_id
+travels across services (A2A hops) so one query shows a whole scan.
+"""
+
+from __future__ import annotations
+
+import json
+import logging
+import re
+import sys
+from contextvars import ContextVar
+from datetime import UTC, datetime
+
+scan_id_var: ContextVar[str | None] = ContextVar("scan_id", default=None)
+
+_SECRET_PATTERNS: list[tuple[re.Pattern[str], str]] = [
+    (
+        re.compile(
+            r"-----BEGIN [A-Z ]*PRIVATE KEY-----.*?-----END [A-Z ]*PRIVATE KEY-----", re.DOTALL
+        ),
+        "[PRIVATE KEY REDACTED]",
+    ),
+    (re.compile(r"\bgh[pousr]_[A-Za-z0-9]{20,}\b"), "gh*_****"),
+    (re.compile(r"\bgithub_pat_[A-Za-z0-9_]{20,}\b"), "github_pat_****"),
+    (re.compile(r"\bAKIA[0-9A-Z]{16}\b"), "AKIA****"),
+    (re.compile(r"(?i)(\bbearer\s+)[A-Za-z0-9._~+/-]+=*"), r"\1****"),
+    (
+        re.compile(
+            r"(?i)((?:password|passwd|pwd|secret|api[_-]?key|token)\w*\s*[=:]\s*)"
+            r"(['\"]?)[^'\"\s,;]+\2"
+        ),
+        r"\1\2****\2",
+    ),
+]
+
+_STANDARD_ATTRS = set(logging.LogRecord("", 0, "", 0, "", None, None).__dict__) | {
+    "message",
+    "asctime",
+    "taskName",
+}
+
+
+def mask_secrets(text: str) -> str:
+    """Replace anything that looks like a credential. Used for logs and reports."""
+    for pattern, replacement in _SECRET_PATTERNS:
+        text = pattern.sub(replacement, text)
+    return text
+
+
+class JsonFormatter(logging.Formatter):
+    def format(self, record: logging.LogRecord) -> str:
+        payload: dict[str, object] = {
+            "ts": datetime.fromtimestamp(record.created, UTC).isoformat(),
+            "level": record.levelname,
+            "logger": record.name,
+            "message": mask_secrets(record.getMessage()),
+        }
+        scan_id = getattr(record, "scan_id", None) or scan_id_var.get()
+        if scan_id:
+            payload["scan_id"] = scan_id
+        for key, value in record.__dict__.items():
+            if key in _STANDARD_ATTRS or key == "scan_id" or key in payload:
+                continue
+            payload[key] = mask_secrets(value) if isinstance(value, str) else value
+        if record.exc_info:
+            payload["exception"] = mask_secrets(self.formatException(record.exc_info))
+        return json.dumps(payload, default=str)
+
+
+def configure_logging(level: str = "INFO") -> None:
+    """Send JSON lines to stdout, which Container Apps forwards to Log Analytics."""
+    handler = logging.StreamHandler(sys.stdout)
+    handler.setFormatter(JsonFormatter())
+    root = logging.getLogger()
+    root.handlers[:] = [handler]
+    root.setLevel(level.upper())
+
+
+def get_logger(name: str) -> logging.Logger:
+    return logging.getLogger(name)

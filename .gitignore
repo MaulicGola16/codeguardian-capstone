@@ -1,0 +1,34 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+*.egg-info/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.coverage
+htmlcov/
+
+# Secrets: real values live in Key Vault, never in the repo
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# Local run output
+reports/out/
+work/
+*.db
+*.sqlite3
+
+# Course brief from the training provider: kept local, not published
+CodeGuardian_AI_Capstone_Project_Document*.docx
+
+# Editors and OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+~$*.docx

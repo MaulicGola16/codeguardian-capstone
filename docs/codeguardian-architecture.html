@@ -1,0 +1,384 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CodeGuardian AI architecture</title>
+<meta name="claude:search" content="A one-page architecture poster for CodeGuardian AI, an agentic code review, vulnerability scanning and pull request security gate on Microsoft Azure. It shows users, security controls, Azure infrastructure, the agent and MCP services, the RAG knowledge pipeline, the LangGraph workflow, the PR gate policy, memory, CI/CD and observability as tinted panels of labelled boxes. Similar to a system design diagram or reference architecture.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#f4f6fa,#0d1120);--ink:light-dark(#141a2b,#e7eaf3);--mute:light-dark(#5b6478,#9ba4ba);
+--panel:light-dark(#ffffff,#151a2b);--line:light-dark(#dde2ec,#2a3148);--card:light-dark(#ffffff,#1b2136);
+--infra:light-dark(#eef1f6,#161c2e);--svc:light-dark(#eef1fb,#151b33);
+--hl:light-dark(#e2e8fd,#25305c);--hlb:light-dark(#8a9cec,#5a6cc4);
+--fd:light-dark(#fff1e2,#33240f);--fdb:light-dark(#f0b57a,#8a5a22);
+--bus:light-dark(#f4f0fd,#221d3a);--busb:light-dark(#c4b5ef,#5a4b93);
+--rag:light-dark(#ecf8f1,#11241d);--ragb:light-dark(#a3dcbc,#2b5d45);--ragt:light-dark(#0c7542,#6fd4a1);
+--flow:light-dark(#fff6ea,#261d12);--flowb:light-dark(#f1c58f,#6e4b20);--flowt:light-dark(#b0530a,#f2a75b);
+--red:light-dark(#c42f1c,#ff7b67);--grn:light-dark(#11804a,#5fd197);--amb:light-dark(#a86400,#f2b65a)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 Inter,system-ui,-apple-system,"Segoe UI",sans-serif;overflow-x:clip}
+.wrap{max-width:1640px;margin:auto;padding:24px 20px 40px}
+header{background:#0f1b3d;color:#fff;border-radius:16px;padding:26px 34px;margin-bottom:22px}
+header h1{margin:0;font-size:clamp(26px,3.4vw,44px);line-height:1.05;font-weight:800;letter-spacing:-.01em}
+header p{margin:8px 0 0;color:#c9d2ec;font-size:16px}
+header p.rule{color:#fff;font-weight:600;margin-top:12px}
+.grid{display:grid;grid-template-columns:290px minmax(0,1fr) 290px;gap:20px;align-items:start}
+.col{display:grid;gap:20px}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:18px}
+.panel>h2,.band>h2{margin:0 0 12px;font-size:17px;font-weight:700}
+.list{background:light-dark(#fafbfd,#12172a);border:1px solid var(--line);border-radius:12px;padding:14px 16px;display:grid;gap:12px}
+.list div{font-size:14px;color:var(--mute)}
+.list b{display:block;color:var(--ink);font-weight:600}
+.dense div{font-size:13.5px}.dense b{display:inline}
+.band{border:1px solid var(--line);border-radius:16px;padding:16px 18px}
+.infra{background:var(--infra)}.svc{background:var(--svc)}
+.rag{background:var(--rag);border-color:var(--ragb)}.rag>h2{color:var(--ragt)}
+.flow{background:var(--flow);border-color:var(--flowb)}.flow>h2{color:var(--flowt)}
+.row{display:grid;grid-template-columns:repeat(auto-fit,minmax(128px,1fr));gap:12px}
+.box{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px 12px;text-align:center;font-size:13.5px;color:var(--mute)}
+.box b{display:block;color:var(--ink);font-size:14.5px;font-weight:600}
+.box small{display:block;font-size:13px;margin-top:2px}
+.box.hl{background:var(--hl);border-color:var(--hlb)}
+.box.fd{background:var(--fd);border-color:var(--fdb)}
+.box.bus{background:var(--bus);border-color:var(--busb)}
+.svcgrid{display:grid;grid-template-columns:200px minmax(0,1fr) 220px;gap:14px;align-items:start}
+.stack{display:grid;gap:10px}
+.down{text-align:center;color:var(--mute);font-size:13px;line-height:1}
+.agents{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.mcp{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+.sub{font-size:13px;font-weight:600;color:var(--mute);margin:2px 0 -2px}
+.steps{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:22px;position:relative}
+.steps .box{position:relative;padding:14px 10px;min-height:104px;display:flex;flex-direction:column;justify-content:center}
+.rag .box{border-color:var(--ragb)}
+.steps .box:not(:last-child)::after{content:"→";position:absolute;right:-19px;top:50%;transform:translateY(-50%);color:var(--mute);font-size:16px}
+figure{margin:0}
+figcaption{font-size:13.5px;color:var(--mute);margin-top:8px}
+svg.wf{width:100%;height:auto;display:block;color:var(--ink)}
+.wf .n{fill:var(--card);stroke:var(--flowb);stroke-width:1.2}
+.wf .n.k{fill:var(--hl);stroke:var(--hlb)}
+.wf .n.x{fill:light-dark(#fde8e4,#3a1c18);stroke:var(--red)}
+.wf .n.h{fill:var(--fd);stroke:var(--fdb)}
+.wf .t{font:600 14px Inter,sans-serif;fill:currentColor}
+.wf .s{font:12px Inter,sans-serif;fill:var(--mute)}
+.wf .e{fill:none;stroke:currentColor;stroke-opacity:.55;stroke-width:1.4}
+.wf .l{font:500 12px Inter,sans-serif;fill:var(--flowt)}
+.wf .d{stroke-dasharray:5 4}
+.wf .env{fill:none;stroke:var(--hlb);stroke-width:1.6;stroke-dasharray:9 6}
+.wf .et{font:700 15px Inter,sans-serif;fill:var(--hlb)}
+.wf .n.g{fill:var(--rag);stroke:var(--ragb)}
+.wf .n.o{fill:var(--infra);stroke:var(--line)}
+.logical{margin-bottom:20px}
+.logical .wf .l{fill:light-dark(#3d4fb8,#9fb0ff)}
+.gate{display:grid;gap:8px}
+.gate div{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:center;font-size:13.5px;color:var(--mute);background:light-dark(#fafbfd,#12172a);border:1px solid var(--line);border-radius:10px;padding:8px 10px}
+.pill{font-size:12px;font-weight:700;border-radius:999px;padding:3px 9px;border:1px solid currentColor;white-space:nowrap}
+.pill.b{color:var(--red)}.pill.a{color:var(--grn)}.pill.w{color:var(--amb)}
+.note{font-size:13px;color:var(--mute);margin:10px 0 0}
+.bottom{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:20px;margin-top:20px}
+.pipe{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:22px}
+.pipe .box{position:relative;padding:12px 8px}
+.pipe .box:not(:last-child)::after{content:"→";position:absolute;right:-17px;top:50%;transform:translateY(-50%);color:var(--mute)}
+.obs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+.obs .box{padding:12px 8px}
+@media(max-width:1280px){.grid{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.grid>.center{grid-column:1/-1;order:-1}}
+@media(max-width:1000px){.svcgrid{grid-template-columns:minmax(0,1fr)}.steps{grid-template-columns:repeat(3,minmax(0,1fr))}.bottom{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:700px){.grid{grid-template-columns:minmax(0,1fr)}.agents,.obs{grid-template-columns:repeat(2,minmax(0,1fr))}.mcp{grid-template-columns:repeat(2,minmax(0,1fr))}.steps,.pipe{grid-template-columns:minmax(0,1fr);gap:20px}.steps .box:not(:last-child)::after,.pipe .box:not(:last-child)::after{content:"↓";right:auto;left:50%;top:auto;bottom:-19px;transform:translateX(-50%)}.steps .box{min-height:0}header{padding:22px}}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<header>
+  <h1>CodeGuardian AI — Complete Architecture</h1>
+  <p>Multi-agent code review · MCP tools · A2A protocol · RAG on OWASP and CWE · LangGraph orchestration · Docker Compose locally → Azure Container Apps in the cloud</p>
+  <p class="rule">Static analysers find the evidence. The LLM explains and validates it. Plain code makes the merge decision.</p>
+</header>
+
+<section class="band svc logical">
+  <h2>Logical architecture on Azure — who calls whom</h2>
+  <figure>
+    <svg class="wf" viewBox="0 0 1230 550" role="img" aria-label="Logical architecture: a GitHub pull request webhook or a scheduled scan reaches the Orchestrator inside the Azure Container Apps environment. The Orchestrator drives the Repo Scanner, Code Validator, Report Generator, Report Validator and PR Gate agents over A2A. Agents use MCP servers for tools, Azure OpenAI for reasoning, Azure AI Search for RAG and Cosmos DB with Blob Storage for memory and reports. The PR Gate posts a check run and review to GitHub.">
+      <defs><marker id="ar2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="currentColor" fill-opacity=".6"/></marker></defs>
+      <!-- left: triggers and platform -->
+      <rect class="n o" x="10" y="40" width="180" height="56" rx="8"/>
+      <text class="t" x="100" y="63" text-anchor="middle">Developer opens PR</text><text class="s" x="100" y="81" text-anchor="middle">GitHub</text>
+      <rect class="n o" x="10" y="125" width="180" height="56" rx="8"/>
+      <text class="t" x="100" y="148" text-anchor="middle">Scheduled / manual scan</text><text class="s" x="100" y="166" text-anchor="middle">CLI or API</text>
+      <rect class="n o" x="10" y="300" width="180" height="56" rx="8"/>
+      <text class="t" x="100" y="323" text-anchor="middle">Key Vault</text><text class="s" x="100" y="341" text-anchor="middle">+ managed identity</text>
+      <rect class="n o" x="10" y="390" width="180" height="56" rx="8"/>
+      <text class="t" x="100" y="413" text-anchor="middle">Container Registry</text><text class="s" x="100" y="431" text-anchor="middle">service images</text>
+      <!-- container apps environment -->
+      <rect class="env" x="230" y="14" width="620" height="466" rx="14"/>
+      <text class="et" x="540" y="38" text-anchor="middle">Azure Container Apps environment</text>
+      <rect class="n h" x="330" y="56" width="420" height="54" rx="8"/>
+      <text class="t" x="540" y="78" text-anchor="middle">Orchestrator agent</text><text class="s" x="540" y="97" text-anchor="middle">LangGraph + checkpointed memory · scan API + PR webhook</text>
+      <rect class="n k" x="260" y="170" width="260" height="60" rx="8"/>
+      <text class="t" x="390" y="194" text-anchor="middle">Repo Scanner</text><text class="s" x="390" y="213" text-anchor="middle">LangChain + RAG · vulns, bugs, smells</text>
+      <rect class="n k" x="580" y="170" width="260" height="60" rx="8"/>
+      <text class="t" x="710" y="194" text-anchor="middle">Code Validator</text><text class="s" x="710" y="213" text-anchor="middle">re-checks each finding · cuts false positives</text>
+      <rect class="n k" x="260" y="290" width="260" height="60" rx="8"/>
+      <text class="t" x="390" y="314" text-anchor="middle">Report Generator</text><text class="s" x="390" y="333" text-anchor="middle">HTML · PDF · JSON</text>
+      <rect class="n g" x="580" y="290" width="260" height="60" rx="8"/>
+      <text class="t" x="710" y="314" text-anchor="middle">Report Validator</text><text class="s" x="710" y="333" text-anchor="middle">Foundry Agent Service</text>
+      <rect class="n g" x="420" y="395" width="260" height="60" rx="8"/>
+      <text class="t" x="550" y="419" text-anchor="middle">PR Gate</text><text class="s" x="550" y="438" text-anchor="middle">Microsoft Agent Framework · approve / block</text>
+      <!-- observability -->
+      <rect class="n o" x="230" y="496" width="620" height="40" rx="8"/>
+      <text class="s" x="540" y="521" text-anchor="middle">Observability: Application Insights + Log Analytics — traces, token usage, latency from every container</text>
+      <!-- right: services -->
+      <rect class="n o" x="930" y="40" width="290" height="90" rx="8"/>
+      <text class="t" x="1075" y="64" text-anchor="middle">MCP servers (tools)</text><text class="s" x="1075" y="85" text-anchor="middle">repo-mcp · analysis-mcp</text><text class="s" x="1075" y="104" text-anchor="middle">github-mcp · report-mcp</text>
+      <rect class="n k" x="930" y="150" width="290" height="56" rx="8"/>
+      <text class="t" x="1075" y="173" text-anchor="middle">Azure OpenAI</text><text class="s" x="1075" y="191" text-anchor="middle">chat + embedding deployments</text>
+      <rect class="n k" x="930" y="236" width="290" height="56" rx="8"/>
+      <text class="t" x="1075" y="259" text-anchor="middle">Azure AI Search (RAG)</text><text class="s" x="1075" y="277" text-anchor="middle">OWASP · CWE · team standards</text>
+      <rect class="n k" x="930" y="322" width="290" height="70" rx="8"/>
+      <text class="t" x="1075" y="345" text-anchor="middle">Cosmos DB + Blob Storage</text><text class="s" x="1075" y="364" text-anchor="middle">memory, findings, feedback</text><text class="s" x="1075" y="381" text-anchor="middle">reports</text>
+      <rect class="n g" x="930" y="420" width="290" height="56" rx="8"/>
+      <text class="t" x="1075" y="443" text-anchor="middle">GitHub</text><text class="s" x="1075" y="461" text-anchor="middle">check run + PR review</text>
+      <!-- edges: triggers -->
+      <path class="e" d="M190 68L328 80" marker-end="url(#ar2)"/>
+      <text class="l" x="252" y="64" text-anchor="middle">signed webhook</text>
+      <path class="e" d="M190 150L328 102" marker-end="url(#ar2)"/>
+      <text class="l" x="250" y="150" text-anchor="middle">POST /scans</text>
+      <path class="e d" d="M190 328H228"/>
+      <path class="e d" d="M190 418H228"/>
+      <!-- edges: agent chain -->
+      <path class="e" d="M470 110L405 168" marker-end="url(#ar2)"/>
+      <path class="e" d="M610 110L695 168" marker-end="url(#ar2)"/>
+      <text class="l" x="550" y="146" text-anchor="middle">A2A tasks</text>
+      <path class="e" d="M520 200H578" marker-end="url(#ar2)"/>
+      <text class="l" x="549" y="192" text-anchor="middle">findings</text>
+      <path class="e" d="M650 230L462 288" marker-end="url(#ar2)"/>
+      <text class="l" x="590" y="270">validated</text>
+      <path class="e" d="M520 320H578" marker-end="url(#ar2)"/>
+      <text class="l" x="549" y="312" text-anchor="middle">draft</text>
+      <path class="e" d="M680 350L602 393" marker-end="url(#ar2)"/>
+      <text class="l" x="652" y="382">approved report</text>
+      <!-- edges: to services -->
+      <path class="e d" d="M750 80H928" marker-end="url(#ar2)"/>
+      <text class="l" x="840" y="72" text-anchor="middle">MCP tool calls</text>
+      <path class="e" d="M840 182L928 178" marker-end="url(#ar2)"/>
+      <text class="l" x="884" y="170" text-anchor="middle">LLM</text>
+      <path class="e d" d="M840 205H882V264H928" marker-end="url(#ar2)"/>
+      <text class="l" x="906" y="257" text-anchor="middle">RAG</text>
+      <path class="e d" d="M840 222H866V357H928" marker-end="url(#ar2)"/>
+      <text class="l" x="897" y="350" text-anchor="middle">memory</text>
+      <path class="e" d="M680 425L928 448" marker-end="url(#ar2)"/>
+      <text class="l" x="790" y="424" text-anchor="middle">approve / block</text>
+    </svg>
+    <figcaption>Each arrow between agents is a step the Orchestrator runs as an A2A task. All agents reach repositories, analysers and GitHub through the MCP servers, and call Azure OpenAI. The Scanner and Code Validator ground findings in AI Search. The Code Validator also checks Cosmos DB for recorded false positives before a finding reaches the report. Key Vault and Container Registry serve every container through the managed identity.</figcaption>
+  </figure>
+</section>
+
+<div class="grid">
+
+<!-- LEFT -->
+<div class="col">
+  <section class="panel">
+    <h2>Users and roles</h2>
+    <div class="list">
+      <div><b>Developer</b>Opens and updates PRs, reads the report, marks findings as false positive, accepted risk or fixed</div>
+      <div><b>Reviewer / tech lead</b>Overrides a blocked PR with a mandatory, recorded reason</div>
+      <div><b>Security lead</b>Owns the gate policy, coding standards and the knowledge base</div>
+      <div><b>Platform admin</b>Azure resources, GitHub App, branch protection, budgets</div>
+      <div><b>Scheduler</b>Triggers nightly full-repository scans</div>
+    </div>
+  </section>
+  <section class="panel">
+    <h2>Security (defence in depth)</h2>
+    <div class="list dense">
+      <div><b>Webhook</b> — HMAC X-Hub-Signature-256 verified first, delivery-id dedup</div>
+      <div><b>Identity</b> — user-assigned managed identity, Entra tokens between agents</div>
+      <div><b>Secrets</b> — Key Vault only (.env locally), Gitleaks pre-commit and CI</div>
+      <div><b>Network</b> — Orchestrator is the only external ingress; agents and MCP internal</div>
+      <div><b>Sandbox</b> — scanned code is never executed; path-traversal guard in repo-mcp</div>
+      <div><b>Prompt injection</b> — repository text is data, never instructions; gate decided in code</div>
+      <div><b>Hallucination guard</b> — evidence must match the file; paths and lines checked</div>
+      <div><b>GitHub scopes</b> — read-only contents; separate write scope for checks and reviews</div>
+      <div><b>Fail closed</b> — timeout, error or invalid report means BLOCK</div>
+      <div><b>Data</b> — secrets masked in reports and logs; deny-list keeps files from the model</div>
+      <div><b>Cost</b> — MAX_FILES, tokens per file, scan timeout, budget alert</div>
+      <div><b>Audit</b> — overrides and feedback stored with user and timestamp</div>
+    </div>
+  </section>
+</div>
+
+<!-- CENTER -->
+<div class="col center">
+  <section class="band infra">
+    <h2>Infrastructure — local: Docker Compose · cloud: Microsoft Azure</h2>
+    <div class="row">
+      <div class="box"><b>LLM</b><small>Azure OpenAI · chat + embedding deployments</small></div>
+      <div class="box"><b>Knowledge + vectors</b><small>Azure AI Search · hybrid</small></div>
+      <div class="box"><b>Memory DB</b><small>Cosmos DB (NoSQL)</small></div>
+      <div class="box"><b>Report storage</b><small>Blob Storage · Azurite locally</small></div>
+      <div class="box"><b>Secrets</b><small>Key Vault · managed identity</small></div>
+      <div class="box"><b>Images + hosting</b><small>ACR · Container Apps environment</small></div>
+    </div>
+  </section>
+
+  <section class="band svc">
+    <h2>Services layer — Docker Compose locally, Azure Container Apps in the cloud</h2>
+    <div class="svcgrid">
+      <div class="stack">
+        <div class="box"><b>Triggers</b><small>GitHub PR webhook · POST /scans · nightly schedule</small></div>
+        <div class="down">↓</div>
+        <div class="box hl"><b>Orchestrator</b>FastAPI + LangGraph<small>external ingress · HMAC check · checkpointer · A2A client</small></div>
+        <div class="down">↓ A2A tasks to agents</div>
+        <div class="box"><b>Feedback &amp; override API</b><small>false positive · accepted risk · fixed · PR override</small></div>
+      </div>
+      <div class="stack">
+        <div class="sub">Agents — one container each, internal ingress, A2A agent card</div>
+        <div class="agents">
+          <div class="box"><b>Repo Scanner</b>static output + LLM reasoning<small>scan_files · scan_diff</small></div>
+          <div class="box"><b>Code Validator</b>re-reads 30–60 lines, confirms, sets severity<small>validate_findings</small></div>
+          <div class="box"><b>Report Generator</b>groups, dedups, explains<small>build_report</small></div>
+          <div class="box fd"><b>Report Validator</b>checklist + judgement checks<small>Foundry Agent Service</small></div>
+          <div class="box"><b>PR Gate</b>applies gate policy, posts result<small>Microsoft Agent Framework</small></div>
+          <div class="box"><b>common package</b>Finding schema, config, logging<small>shared by every service</small></div>
+        </div>
+        <div class="box bus"><b>A2A protocol</b>agent cards · tasks · artifacts · Entra-authenticated · one correlation id (scan_id) across every hop</div>
+        <div class="sub">MCP servers — tools any agent can call (streamable HTTP)</div>
+        <div class="mcp">
+          <div class="box"><b>repo-mcp</b><small>clone, list, read lines, search, hash</small></div>
+          <div class="box"><b>analysis-mcp</b><small>Semgrep, Bandit, pip-audit, Gitleaks, Ruff → Finding JSON</small></div>
+          <div class="box"><b>github-mcp</b><small>PR files, diff, check runs, review, comment</small></div>
+          <div class="box"><b>report-mcp</b><small>save, get, list reports (optional)</small></div>
+        </div>
+      </div>
+      <div class="stack">
+        <div class="sub">What is stored</div>
+        <div class="box"><b>Cosmos · findings</b><small>history per repo, fingerprint, new / existing / fixed</small></div>
+        <div class="box"><b>Cosmos · feedback</b><small>suppressions, overrides, who and when</small></div>
+        <div class="box"><b>Cosmos · runs + checkpoints</b><small>LangGraph state per scan or PR</small></div>
+        <div class="box"><b>Blob · reports</b><small>HTML, PDF, JSON</small></div>
+        <div class="box"><b>AI Search · 2 indexes</b><small>knowledge base · findings memory</small></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="band rag">
+    <h2>RAG pipeline — grounding every finding in OWASP, CWE and team standards</h2>
+    <div class="steps">
+      <div class="box"><b>1. Sources</b><small>OWASP Top 10, CWE, secure-coding guides, org standards, fix patterns</small></div>
+      <div class="box"><b>2. Chunking</b><small>500–800 tokens, 10–15% overlap, headings kept</small></div>
+      <div class="box"><b>3. Metadata</b><small>cwe_id, owasp_id, language, mandatory, source</small></div>
+      <div class="box"><b>4. Embeddings</b><small>Azure OpenAI embedding deployment</small></div>
+      <div class="box"><b>5. Hybrid retrieval</b><small>keyword + vector, top-k 4–6, CWE and language filters</small></div>
+      <div class="box"><b>6. Grounded finding</b><small>security_knowledge_search tool; citation in every explanation</small></div>
+    </div>
+  </section>
+
+  <section class="band flow">
+    <h2>Agentic workflow — LangGraph chain with retries, fail-closed and human-in-the-loop</h2>
+    <figure>
+      <svg class="wf" viewBox="0 0 1130 214" role="img" aria-label="LangGraph workflow: prepare_repo, scan, validate_findings, build_report and validate_report run in sequence. An approved report goes to publish for a full scan or to decide_pr for a pull request; a defective report loops back to build_report up to twice, then fails closed. A blocked PR can pause at human_review for a recorded override.">
+        <defs><marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="currentColor" fill-opacity=".6"/></marker></defs>
+        <!-- main chain -->
+        <rect class="n" x="10" y="78" width="134" height="46" rx="8"/>
+        <text class="t" x="77" y="97" text-anchor="middle">prepare_repo</text><text class="s" x="77" y="114" text-anchor="middle">clone via repo-mcp</text>
+        <rect class="n" x="174" y="72" width="134" height="46" rx="8" opacity=".55"/>
+        <rect class="n" x="168" y="78" width="134" height="46" rx="8"/>
+        <text class="t" x="235" y="97" text-anchor="middle">scan</text><text class="s" x="235" y="114" text-anchor="middle">fan-out per file group</text>
+        <rect class="n" x="326" y="78" width="134" height="46" rx="8"/>
+        <text class="t" x="393" y="97" text-anchor="middle">validate_findings</text><text class="s" x="393" y="114" text-anchor="middle">confirm · severity</text>
+        <rect class="n" x="484" y="78" width="134" height="46" rx="8"/>
+        <text class="t" x="551" y="97" text-anchor="middle">build_report</text><text class="s" x="551" y="114" text-anchor="middle">HTML · PDF · JSON</text>
+        <rect class="n" x="642" y="78" width="134" height="46" rx="8"/>
+        <text class="t" x="709" y="97" text-anchor="middle">validate_report</text><text class="s" x="709" y="114" text-anchor="middle">checks + LLM judge</text>
+        <path class="e" d="M144 101H166" marker-end="url(#ar)"/>
+        <path class="e" d="M302 101H324" marker-end="url(#ar)"/>
+        <path class="e" d="M460 101H482" marker-end="url(#ar)"/>
+        <path class="e" d="M618 101H640" marker-end="url(#ar)"/>
+        <!-- retry loop -->
+        <path class="e" d="M709 124C709 168 551 168 551 126" marker-end="url(#ar)"/>
+        <text class="l" x="630" y="176" text-anchor="middle">defects · retry &lt; 2</text>
+        <!-- branches -->
+        <rect class="n k" x="836" y="8" width="134" height="46" rx="8"/>
+        <text class="t" x="903" y="27" text-anchor="middle">decide_pr</text><text class="s" x="903" y="44" text-anchor="middle">gate policy in code</text>
+        <rect class="n h" x="990" y="8" width="134" height="46" rx="8"/>
+        <text class="t" x="1057" y="27" text-anchor="middle">human_review</text><text class="s" x="1057" y="44" text-anchor="middle">interrupt · override</text>
+        <rect class="n" x="990" y="78" width="134" height="46" rx="8"/>
+        <text class="t" x="1057" y="97" text-anchor="middle">publish → END</text><text class="s" x="1057" y="114" text-anchor="middle">Blob · Cosmos · GitHub</text>
+        <rect class="n x" x="836" y="150" width="134" height="46" rx="8"/>
+        <text class="t" x="903" y="169" text-anchor="middle">fail → END</text><text class="s" x="903" y="186" text-anchor="middle">fail closed · BLOCK</text>
+        <path class="e" d="M776 92H800V31H834" marker-end="url(#ar)"/>
+        <text class="l" x="806" y="66">approved · PR</text>
+        <path class="e" d="M776 101H988" marker-end="url(#ar)"/>
+        <text class="l" x="880" y="95" text-anchor="middle">approved · full scan</text>
+        <path class="e" d="M776 110H800V173H834" marker-end="url(#ar)"/>
+        <text class="l" x="806" y="144">retries used up</text>
+        <path class="e" d="M970 31H988" marker-end="url(#ar)"/>
+        <path class="e" d="M930 54L992 80" marker-end="url(#ar)"/>
+        <path class="e" d="M1057 54V76" marker-end="url(#ar)"/>
+      </svg>
+      <figcaption>Every node is an agent call over A2A. A report that fails validation is rebuilt at most twice, then the run fails closed. A blocked PR can pause at human_review, and resumes only with a reviewer's recorded reason. The checkpointer keeps state so a paused run survives restarts.</figcaption>
+    </figure>
+  </section>
+</div>
+
+<!-- RIGHT -->
+<div class="col">
+  <section class="panel">
+    <h2>External integrations</h2>
+    <div class="list">
+      <div><b>GitHub</b>GitHub App, PR webhook, Checks API, Reviews API, branch protection with a required check</div>
+      <div><b>Azure AI Foundry</b>Foundry Agent Service hosts the report-validator agent with tracing</div>
+      <div><b>Static analysers</b>Semgrep, Bandit, pip-audit or Trivy, Gitleaks, Ruff</div>
+      <div><b>Knowledge sources</b>OWASP Top 10 and cheat sheets, selected CWE entries, team coding standards</div>
+    </div>
+  </section>
+  <section class="panel">
+    <h2>PR gate decision policy</h2>
+    <div class="gate">
+      <div>Any critical or major vulnerability, bug or error<span class="pill b">BLOCK</span></div>
+      <div>Scan failed, timed out or report invalid<span class="pill b">BLOCK</span></div>
+      <div>Only minor findings or code smells<span class="pill w">APPROVE + WARN</span></div>
+      <div>No findings<span class="pill a">APPROVE</span></div>
+      <div>Reviewer override with reason<span class="pill a">APPROVE · LOGGED</span></div>
+    </div>
+    <p class="note">Check run "CodeGuardian AI" is a required status check, so the merge button follows the result.</p>
+  </section>
+  <section class="panel">
+    <h2>Memory</h2>
+    <div class="list dense">
+      <div><b>Short-term</b> — LangGraph state and checkpointer, one thread per scan or PR</div>
+      <div><b>Findings history</b> — Cosmos, partitioned by repository; tags new, existing, fixed</div>
+      <div><b>Feedback</b> — suppressed fingerprints checked by the Code Validator; still listed in an appendix</div>
+      <div><b>Semantic</b> — embeddings of confirmed findings and fixes for similarity lookup</div>
+    </div>
+  </section>
+</div>
+</div>
+
+<div class="bottom">
+  <section class="band infra">
+    <h2>CI/CD and DevSecOps</h2>
+    <div class="pipe">
+      <div class="box"><b>Code</b><small>GitHub · pre-commit Ruff + Gitleaks</small></div>
+      <div class="box"><b>Test</b><small>pytest: unit, tool, agent, workflow</small></div>
+      <div class="box"><b>Scan</b><small>Semgrep, Bandit, pip-audit, Trivy images</small></div>
+      <div class="box"><b>Build</b><small>az acr build · tag = commit id</small></div>
+      <div class="box"><b>Deploy</b><small>Compose locally → Container Apps (script or Bicep)</small></div>
+    </div>
+  </section>
+  <section class="band infra">
+    <h2>Monitoring and evaluation</h2>
+    <div class="obs">
+      <div class="box"><b>Tracing</b><small>OpenTelemetry → App Insights</small></div>
+      <div class="box"><b>Logs</b><small>Log Analytics</small></div>
+      <div class="box"><b>Dashboard</b><small>block rate, latency, tokens per scan</small></div>
+      <div class="box"><b>Evaluation</b><small>seeded repo: precision, recall, F1</small></div>
+    </div>
+  </section>
+</div>
+
+</div>
+</body>
+</html>

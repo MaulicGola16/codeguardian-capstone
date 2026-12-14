@@ -1,0 +1,25 @@
+id,file,line,category,severity,cwe,title,snippet
+GT-01,shop/db.py,16,vulnerability,critical,CWE-89,SQL injection through %-formatted query,"query = ""SELECT id, name, email FROM users WHERE name = '%s'"" % name"
+GT-02,shop/db.py,30,vulnerability,critical,CWE-89,SQL injection through f-string query,"cursor.execute(f""SELECT id, name, price FROM products"
+GT-03,shop/ops.py,10,vulnerability,critical,CWE-78,Command injection through shell=True,"subprocess.run(f""ping -c 1 {host}"", shell=True"
+GT-04,shop/ops.py,15,vulnerability,critical,CWE-78,Command injection through os.system,"os.system(""tar czf """
+GT-05,shop/settings.py,8,vulnerability,critical,CWE-798,Hard-coded database password,"DB_PASSWORD = """
+GT-06,shop/settings.py,9,vulnerability,critical,CWE-798,Hard-coded payment API secret,"PAYMENT_API_SECRET = """
+GT-07,shop/sessions.py,10,vulnerability,critical,CWE-502,Insecure deserialisation of a cookie with pickle,return pickle.loads(data)
+GT-08,shop/sessions.py,14,vulnerability,major,CWE-328,Weak hash (MD5) for passwords,hashlib.md5(password.encode())
+GT-09,requirements.txt,1,vulnerability,major,CWE-1395,Vulnerable dependency PyYAML 5.3.1 (CVE-2020-14343),PyYAML==5.3.1
+GT-10,shop/cart.py,11,bug,major,CWE-193,Off-by-one loop raises IndexError,for i in range(len(items) + 1):
+GT-11,shop/cart.py,4,bug,major,,Mutable default argument shares one cart across calls,"def add_item(item, cart=[]):"
+GT-12,shop/cart.py,17,bug,minor,CWE-775,File handle never closed,f = open(path)
+GT-13,shop/db.py,36,bug,minor,CWE-404,Database connection never closed,def count_orders(user_id):
+GT-14,shop/db.py,45,bug,minor,CWE-476,No check for a missing user (None),return user[2].lower()
+GT-15,shop/settings.py,3,code_smell,info,,Unused import,import json
+GT-16,shop/cart.py,29,code_smell,info,,Duplicated function body (same as regular_discount),def member_discount(total):
+GT-17,shop/cart.py,46,code_smell,info,,Comparison to None with ==,if coupon == None:
+GT-18,shop/reports.py,4,code_smell,info,,Dead code: function never used,def _legacy_tax(amount):
+GT-19,shop/reports.py,8,code_smell,info,,Poor naming: function and parameters say nothing,"def f(a, b, c):"
+GT-20,shop/reports.py,13,code_smell,info,,Ambiguous variable name l,"l = [o[""total""] for o in orders]"
+GT-21,shop/reports.py,17,code_smell,info,,"Too many parameters, several unused","def build_report(title, orders, currency"
+GT-22,shop/reports.py,25,code_smell,info,,Deeply nested conditionals,def order_status_label(order):
+GT-23,shop/reports.py,41,code_smell,info,,Unused local variable,count = 0
+GT-24,shop/reports.py,45,code_smell,info,,Unreachable code after return,"print(""monthly total computed"")"
