@@ -1,12 +1,13 @@
 """Long-term feedback memory: findings a developer marked as false positive or accepted.
 
-Phase 6 uses a JSON file; Phase 7 replaces it with the Cosmos DB ``feedback`` container
-(partition key: repository) behind the same ``FeedbackStore`` interface.
+The JSON and in-memory stores serve local runs and tests; ``services.memory.CosmosMemory``
+implements the same ``FeedbackStore`` interface on the Cosmos DB ``feedback`` container.
 """
 
 from __future__ import annotations
 
 import json
+import uuid
 from datetime import UTC, datetime
 from enum import StrEnum
 from fnmatch import fnmatchcase
@@ -30,6 +31,7 @@ SUPPRESSING = {FeedbackDecision.FALSE_POSITIVE, FeedbackDecision.ACCEPTED_RISK}
 class FeedbackEntry(BaseModel):
     """One developer decision. Matches by exact fingerprint, or by rule and path pattern."""
 
+    id: str = Field(default_factory=lambda: uuid.uuid4().hex)
     repo: str
     decision: FeedbackDecision
     fingerprint: str | None = None

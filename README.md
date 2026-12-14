@@ -21,7 +21,7 @@ it, and plain code makes the merge decision.
 | 4 | RAG knowledge base | **Done**: 106 chunks in Azure AI Search, retrieval test 10/10 (target 9/10) |
 | 5 | Scanner agent (LangChain + MCP + RAG) | **Done**: 9/9 vulnerabilities every run; mean 19.7/24 defects, 0.7 false positives over 3 runs |
 | 6 | Validation agents | **Done**: 0 false positives after validation in 6/6 runs, no real defects lost; 7/7 planted bad candidates handled; corrupted report caught 4/4 every run |
-| 7 | Memory (Cosmos DB) | Not started |
+| 7 | Memory (Cosmos DB) | **Done**: findings history with new/existing/fixed, feedback API, suppression, LangGraph checkpointer; checkpoint in `evaluation/results/phase7/checkpoint.md` |
 | 8-9 | LangGraph orchestration, A2A services | Not started |
 | 10 | Pull request gate | Gate policy done; webhook not started |
 | 11-14 | Foundry/MAF, deployment, evaluation, demo | Evaluation scoring done |
@@ -62,9 +62,16 @@ services/
   report_validator_agent/ Report Validation Agent draft (Phase 6B)
     checks.py             mechanical checklist in plain Python
     agent.py              LLM judgement checks (explanation, fix, wording)
+  memory/                 long-term memory (Phase 7)
+    store.py              Cosmos DB (findings, feedback, runs; partition /repo) + in-memory
+    history.py            new / existing / fixed tagging by fingerprint
+    checkpointer.py       LangGraph checkpointer (short-term state survives restarts)
+  feedback_api/app.py     FastAPI: mark findings false positive / accepted risk / fixed
+  scan_pipeline/          scan -> validate -> remember -> report -> check (Phase 8: LangGraph)
   pr_gate_agent/policy.py deterministic approve / block decision (section 4.4)
 scripts/
   mcp_smoke_test.py       end-to-end check of the running MCP servers
+  phase7_checkpoint.py    scans twice with a false-positive decision in between
 docker-compose.yml        local multi-service run
 evaluation/
   seeded_repo/            deliberately vulnerable test code (scan input only)
@@ -161,6 +168,33 @@ detail, no duplicates, well-formed CWE/OWASP ids (a missing reference is a warni
 LLM only judges whether each explanation matches the code, whether the fix is
 appropriate and whether the wording is clear. The result is approved, or a list of
 defects for the Report Generator. Results: `evaluation/results/phase6_results.md`.
+
+## Memory and feedback (Phase 7)
+
+Set `COSMOS_ENDPOINT` (and `COSMOS_KEY` unless your identity has the *Cosmos DB Built-in
+Data Contributor* role). The database and its `findings`, `feedback` and `runs`
+containers (partition key `/repo`) are created on first use. Without `COSMOS_ENDPOINT`
+an in-memory store is used.
+
+```powershell
+python -m services.scan_pipeline --local seeded_repo --repo-id seeded --out report.json
+uvicorn services.feedback_api.app:app --port 8300    # set FEEDBACK_API_TOKEN to require a token
+python scripts/phase7_checkpoint.py                  # scan, mark a false positive, scan again
+```
+
+Mark a finding (any finding id from a report) as a false positive:
+
+```powershell
+Invoke-RestMethod -Method Post http://localhost:8300/feedback -ContentType application/json `
+  -Body '{"repo":"seeded","decision":"false_positive","finding_id":"ruff-7ae1db0899","user":"me","reason":"why"}'
+```
+
+Each finding is remembered by its fingerprint (rule, file path, hash of the normalised
+code), so reports tag findings as **new** or **existing** and list findings **fixed**
+since the last scan (only after a complete scan of that file). Feedback with decision
+false positive or accepted risk suppresses matching findings: they leave the main list
+and appear in the report's `suppressed` appendix. LLM findings share the rule id
+`llm-review`, so their identity depends on file and code, not on wording.
 
 ## Running the MCP servers (Phase 3)
 

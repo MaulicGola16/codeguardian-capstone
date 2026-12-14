@@ -31,6 +31,7 @@ class Settings(BaseSettings):
 
     # Cosmos DB
     cosmos_endpoint: str | None = None
+    cosmos_key: SecretStr | None = None  # fallback when Entra ID lacks the data-plane role
     cosmos_db: str = "codeguardian"
 
     # Blob Storage

@@ -18,6 +18,10 @@ class ReportSummary(BaseModel):
     by_severity: dict[str, int]
     by_category: dict[str, int]
     blocking: int
+    new: int = 0  # change since the last scan (Phase 7)
+    existing: int = 0
+    fixed: int = 0
+    suppressed: int = 0
 
 
 class Report(BaseModel):
@@ -27,7 +31,15 @@ class Report(BaseModel):
     scan_complete: bool
     summary: ReportSummary
     findings: list[Finding]
-    suppressed: list[Finding] = Field(default_factory=list)
+    changes: dict[str, str] = Field(
+        default_factory=dict, description="finding id -> 'new' or 'existing'"
+    )
+    fixed: list[Finding] = Field(
+        default_factory=list, description="open in the last scan, not found in this one"
+    )
+    suppressed: list[Finding] = Field(
+        default_factory=list, description="appendix: hidden by developer feedback"
+    )
 
 
 def summarise(findings: list[Finding]) -> ReportSummary:
@@ -47,14 +59,24 @@ def build_report(
     *,
     suppressed: list[Finding] | None = None,
     scan_complete: bool = True,
+    changes: dict[str, str] | None = None,
+    fixed: list[Finding] | None = None,
 ) -> Report:
     ordered = sorted(findings, key=lambda f: (-f.severity.rank, f.file_path, f.start_line))
+    changes = {f.id: str(changes[f.id]) for f in ordered if changes and f.id in changes}
+    summary = summarise(ordered)
+    summary.new = sum(1 for v in changes.values() if v == "new")
+    summary.existing = sum(1 for v in changes.values() if v == "existing")
+    summary.fixed = len(fixed or [])
+    summary.suppressed = len(suppressed or [])
     return Report(
         report_id=f"rpt-{uuid.uuid4().hex[:12]}",
         repo=repo,
         generated_at=datetime.now(UTC).isoformat(timespec="seconds"),
         scan_complete=scan_complete,
-        summary=summarise(ordered),
+        summary=summary,
         findings=ordered,
+        changes=changes,
+        fixed=list(fixed or []),
         suppressed=list(suppressed or []),
     )

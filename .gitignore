@@ -32,3 +32,6 @@ CodeGuardian_AI_Capstone_Project_Document*.docx
 .DS_Store
 Thumbs.db
 ~$*.docx
+
+# LangGraph checkpoints (local short-term memory)
+.state/

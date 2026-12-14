@@ -87,7 +87,8 @@ def check_structure(report: dict) -> tuple[list[Defect], list[Finding]]:
             defects.append(
                 Defect(check="bad_owasp", finding_id=fid, message=f"malformed OWASP id {owasp!r}")
             )
-        if not (cwe or owasp or raw.get("rule_id")):
+        rule = str(raw.get("rule_id") or "")
+        if not (cwe or owasp or (rule and not rule.startswith("llm-"))):
             defects.append(
                 Defect(
                     check="missing_reference",
@@ -158,6 +159,26 @@ def check_summary(report: dict, findings: list[Finding]) -> list[Defect]:
             cat[c.value],
         )
     compare("blocking", summary.get("blocking"), sum(1 for f in findings if f.is_blocking_kind))
+    changes = report.get("changes") or {}
+    if changes:
+        ids = {f.id for f in findings}
+        unknown = sorted(set(changes) - ids)
+        if unknown:
+            defects.append(
+                Defect(
+                    check="change_tag_unknown_id", message=f"change tags for unknown ids {unknown}"
+                )
+            )
+        compare("new", summary.get("new", 0), sum(1 for v in changes.values() if v == "new"))
+        compare(
+            "existing",
+            summary.get("existing", 0),
+            sum(1 for v in changes.values() if v == "existing"),
+        )
+    if "fixed" in report:
+        compare("fixed", summary.get("fixed", 0), len(report.get("fixed") or []))
+    if "suppressed" in report:
+        compare("suppressed", summary.get("suppressed", 0), len(report.get("suppressed") or []))
     return defects
 
 

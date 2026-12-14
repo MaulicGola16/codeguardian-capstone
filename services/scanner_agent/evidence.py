@@ -21,6 +21,8 @@ _LINE_NUMBER_PREFIX = re.compile(r"^\s*\d+:\s?")
 _OWASP = re.compile(r"A(0[1-9]|10):20\d\d")
 _CWE = re.compile(r"CWE-?\s?(\d{1,5})", re.IGNORECASE)
 MIN_LINE_CHARS = 3
+# LLM findings share one rule id so their fingerprint depends on file and code only.
+LLM_RULE_ID = "llm-review"
 # CWEs that describe runtime defects: a "code smell" tagged with one is really a bug.
 RUNTIME_DEFECT_CWES = {"CWE-193", "CWE-404", "CWE-476", "CWE-772", "CWE-775", "CWE-1188"}
 
@@ -134,7 +136,7 @@ def to_finding(
             end_line=end,
             evidence=mask_secrets("\n".join(file_lines[start - 1 : end])),
             explanation=explanation or candidate.title,
-            rule_id=None,
+            rule_id=LLM_RULE_ID,  # stable fingerprint: titles vary between runs
             cwe=cwe,
             owasp=_clean_owasp(candidate.owasp),
             suggested_fix=candidate.suggested_fix.strip() or "See explanation.",

@@ -21,10 +21,13 @@ tiktoken>=0.8
 langchain-openai>=0.3
 langchain-mcp-adapters>=0.1
 
+# Phase 7: memory (Cosmos DB), feedback API, LangGraph checkpointer
+azure-cosmos>=4.7
+fastapi>=0.115
+uvicorn>=0.30
+langgraph>=0.2
+langgraph-checkpoint-sqlite>=2.0
+
 # Later phases (installed when that phase starts)
-# fastapi>=0.115            # Phase 8-10: service APIs and webhook
-# uvicorn>=0.30
-# langgraph>=0.2            # Phase 8: orchestration
-# azure-cosmos>=4.7         # Phase 7: memory
 # azure-storage-blob>=12.22 # reports
 # azure-keyvault-secrets>=4.8
