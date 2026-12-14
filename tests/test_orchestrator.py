@@ -395,6 +395,15 @@ def test_api_runs_a_scan_to_a_stored_report(api):
     assert st["status"] == "completed"
     report = client.get(f"/scans/{scan_id}/report", headers=AUTH).json()
     assert report["scan_id"] == scan_id and report["summary"]["total"] == 1
+    # Phase 14: scope, validation record and settings are stored with the report
+    assert {"scope", "validation", "config"} <= report.keys()
+    assert report["validation"]["report_validation"]["status"] == "approved"
+    page = client.get(f"/scans/{scan_id}/report.html", headers=AUTH)
+    assert page.status_code == 200 and page.headers["content-type"].startswith("text/html")
+    assert "default-src 'none'" in page.headers["content-security-policy"]
+    assert "9. Validation record" in page.text
+    assert client.get(f"/scans/{scan_id}/report.html").status_code == 401
+    assert client.get("/scans/nope/report.html", headers=AUTH).status_code == 404
 
 
 @pytest.mark.parametrize(

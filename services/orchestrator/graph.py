@@ -93,6 +93,40 @@ def usage_totals(state: dict) -> dict:
     return total
 
 
+def report_context(state: dict, s: Settings) -> dict:
+    """What the published report needs beyond the validated draft (report specification,
+    sections 2 and 9 and the appendix): scope and method, validation record, settings."""
+    plan = state.get("scan_plan") or {}
+    return {
+        "mode": state.get("mode", "full"),
+        "pr": state.get("pr"),
+        "scope": {
+            "files_total": plan.get("files_total"),
+            "source_files": plan.get("source_files"),
+            "scanned_files": state.get("scanned_files"),
+            "reviewed_by_llm": [f["path"] for g in state.get("file_groups") or [] for f in g],
+            "skipped": plan.get("skipped", []),
+            "static_tools": plan.get("static_tools", []),
+            "limits": plan.get("limits") or {},
+        },
+        "validation": {
+            "code_validation": state.get("validation") or {},
+            "report_validation": {
+                "status": state.get("report_status"),
+                "rebuilds": state.get("retry_count", 0),
+                "defects": state.get("report_defects", []),
+            },
+        },
+        "config": {
+            "model": s.chat_deployment,
+            "scanner_prompt_version": s.scanner_prompt_version,
+            "rag_top_k": s.rag_top_k,
+            "gate_scope": s.gate_scope,
+            "max_tokens_per_scan": s.max_tokens_per_scan,
+        },
+    }
+
+
 def corrupt_report(report: dict) -> dict:
     """Test-only fault: a fake file path and a wrong total, as in the Phase 8 checkpoint."""
     bad = {**report, "summary": {**report["summary"]}, "findings": list(report["findings"])}
@@ -338,6 +372,7 @@ def build_graph(deps: Deps, checkpointer=None):
         report["scan_id"] = state["scan_id"]
         report["trace"] = state.get("trace", [])
         report["usage"] = usage_totals(state)
+        report.update(report_context(state, s))
         uri = deps.reports.save(state["scan_id"], report)
         hops = []
         if state.get("mode") == "pr":

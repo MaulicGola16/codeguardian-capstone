@@ -28,7 +28,47 @@ it, and plain code makes the merge decision.
 | 11 | Foundry Agent Service, Agent Framework | **11B done**: MAF workflows (sequential, concurrent) and MAF PR Gate agent, comparison in `docs/maf-vs-langgraph.md`; **11A built, live run waiting for the Azure AI User role** (`evaluation/results/phase11/checkpoint.md`) |
 | 12 | Deployment on Azure Container Apps | **Done**: `infra/deploy.sh` (ACR Tasks, Key Vault, managed identity, Azure Files, 9 apps); a real PR gated end to end with logs in Log Analytics (`evaluation/results/phase12/checkpoint.md`) |
 | 13 | Observability, security, evaluation | **Done**: token budget per scan, OpenTelemetry metrics to Application Insights with a workbook and budget alert (`infra/observability.sh`), prompt/RAG experiments, 10-PR test set (10/10 correct approve or block with diff-aware gating, both prompt-injection PRs blocked), security review (`docs/security-review.md`); evaluation sheet in `evaluation/results/phase13/evaluation-sheet.md` |
-| 14 | Demo and walkthrough | Not started |
+| 14 | Demo, documentation, handover | **Done**: HTML/PDF reports (`/scans/{id}/report.html`, `scripts/render_report.py`), sample reports in `evaluation/results/phase14/`, design note (`docs/design-note.md`), 20-minute demo script (`docs/demo-script.md`) |
+
+## Architecture
+
+```mermaid
+flowchart LR
+  GH[GitHub pull request] -- signed webhook --> O
+  U[Developer / API client] -- bearer token --> O
+  subgraph ACA[Azure Container Apps environment]
+    O[Orchestrator<br/>LangGraph + API<br/>external HTTPS]
+    subgraph Agents[A2A agents, internal]
+      S[Scanner]
+      V[Code Validation]
+      R[Report]
+      RV[Report Validation]
+      G[PR Gate]
+    end
+    subgraph MCP[MCP servers, internal]
+      RM[repo-mcp]
+      AM[analysis-mcp<br/>Semgrep, Bandit, pip-audit,<br/>Gitleaks, Ruff]
+      GM[github-mcp]
+    end
+    O -- A2A --> S & V & R & RV & G
+    S & V & RV --> RM
+    S --> AM
+    G --> GM
+    O --> GM
+  end
+  S & V & RV --> AOAI[Azure OpenAI<br/>gpt-4.1-mini]
+  S & V --> SRCH[Azure AI Search<br/>security knowledge]
+  O & V --> COS[Cosmos DB<br/>findings, feedback, runs]
+  GM -- check / status, review --> GH
+  KV[Key Vault] -. secrets via managed identity .-> ACA
+  ACA -. logs, metrics .-> MON[Log Analytics +<br/>Application Insights]
+```
+
+Scan workflow (LangGraph): `prepare_repo` → parallel `scan` branches → `validate_findings`
+→ `build_report` → `validate_report` (rebuild once, then fail) → full scan: `publish`;
+PR: `decide_pr` → `publish` → `human_review` (blocked PRs, optional override). Any error,
+timeout or exhausted budget goes to `fail`, which blocks the PR. Interactive diagram and
+walkthrough: [`docs/codeguardian-architecture.html`](docs/codeguardian-architecture.html).
 
 ## Repository layout
 
@@ -109,6 +149,52 @@ docs/                     architecture page and presenter guide
 
 Folders for agents, the orchestrator and infrastructure are added as each phase
 starts (layout from Appendix A of the guide).
+
+## Configuration reference
+
+Every setting is an environment variable (read from `.env` locally; in Azure, plain
+settings are app settings and secrets are Key Vault references, see `infra/render_apps.py`).
+Defaults are in `common/config.py`; `.env.example` lists them with comments.
+
+| Variable | Default | Used by | Purpose |
+|---|---|---|---|
+| `AOAI_ENDPOINT`, `AOAI_API_VERSION` | - | agents, RAG | Azure OpenAI endpoint (v1 endpoint works without a version) |
+| `AOAI_API_KEY` | - (secret) | agents, RAG | Key fallback when the identity has no data-plane role |
+| `CHAT_DEPLOYMENT`, `EMBED_DEPLOYMENT` | `chat`, `embed` | agents, RAG | Deployment names (not model names) |
+| `SEARCH_ENDPOINT`, `SEARCH_INDEX` | -, `security-knowledge` | scanner, validator | Azure AI Search knowledge base |
+| `SEARCH_API_KEY` | - (secret) | scanner, validator | Key fallback for Search |
+| `COSMOS_ENDPOINT`, `COSMOS_DB` | -, `codeguardian` | orchestrator, validator | Memory; without an endpoint memory is in-process |
+| `COSMOS_KEY` | - (secret) | orchestrator, validator | Key fallback for Cosmos DB |
+| `REPO_MCP_URL`, `ANALYSIS_MCP_URL`, `GITHUB_MCP_URL` | - | agents, orchestrator | MCP server endpoints (`http://…/mcp`) |
+| `A2A_ENABLED` | `false` | orchestrator | Call agents over A2A instead of in-process |
+| `A2A_SHARED_SECRET` | - (secret) | orchestrator, agents | Signs agent-to-agent tokens; agents refuse calls without it |
+| `A2A_TIMEOUT_SECONDS`, `A2A_RETRIES` | `180`, `1` | orchestrator | Per call (scanning gets 3x); retries before failing closed |
+| `SCANNER_A2A_URL`, `VALIDATOR_A2A_URL`, `REPORT_A2A_URL`, `REPORT_VALIDATOR_A2A_URL`, `PRGATE_A2A_URL` | - | orchestrator | Agent endpoints |
+| `A2A_HOST`, `A2A_PORT`, `A2A_PUBLIC_URL` | `127.0.0.1`, per agent, - | agents | Where an agent listens and the URL in its card |
+| `ORCHESTRATOR_API_TOKEN` | - (secret) | orchestrator | Bearer token for the API |
+| `WEBHOOK_SECRET` | - (secret) | orchestrator | GitHub webhook HMAC secret |
+| `PUBLIC_BASE_URL` | - | orchestrator | Base of report links posted on PRs |
+| `OVERRIDE_REVIEWERS` | empty | orchestrator | GitHub logins allowed to override a block |
+| `GATE_SCOPE` | `changed` | orchestrator | `changed`: only findings in the PR's changed lines block; `all`: any finding in the scanned files |
+| `GITHUB_TOKEN`, `GITHUB_READ_TOKEN`, `GITHUB_WRITE_TOKEN` | - (secret) | github-mcp | Fine-grained token; separate read/write tokens optional |
+| `GITHUB_APP_ID`, `GITHUB_PRIVATE_KEY` | - (secret) | github-mcp | GitHub App instead of a token (check runs, short-lived tokens) |
+| `MAX_FILES`, `MAX_LLM_FILES` | `200`, `12` | scanner | Files inventoried; files sent to the LLM per scan |
+| `MAX_TOKENS_PER_FILE`, `MAX_TOOL_CALLS`, `MAX_TOOL_ROUNDS_PER_FILE` | `6000`, `120`, `4` | scanner | Per-file and per-scan tool limits |
+| `MAX_TOKENS_PER_SCAN` | `400000` | orchestrator | LLM token budget across all agents; running out fails closed |
+| `SCAN_TIMEOUT_SECONDS`, `LLM_CONCURRENCY` | `600`, `4` | orchestrator, scanner | Time budget per scan; parallel LLM calls |
+| `SCAN_GROUPS`, `REPORT_MAX_RETRIES` | `3`, `1` | orchestrator | Parallel scan branches; report rebuilds before failing |
+| `SCANNER_PROMPT_VERSION`, `RAG_TOP_K` | `v2`, `4` | scanner | Prompt version; knowledge passages per lookup (0 = no RAG) |
+| `REPORT_VALIDATOR_BACKEND` | `local` | report-validator-agent | `foundry` uses the Foundry-hosted agent (Phase 11A) |
+| `FOUNDRY_PROJECT_ENDPOINT`, `FOUNDRY_AGENT_ID`, `REPO_MCP_PUBLIC_URL` | - | report-validator-agent | Foundry project, agent, and a repo-mcp URL Foundry can reach |
+| `CHECKPOINT_PATH`, `REPORT_DIR` | `.state/…` | orchestrator | SQLite checkpoints; stored reports |
+| `APPLICATIONINSIGHTS_CONNECTION_STRING` | - (secret in Azure) | orchestrator, agents | Send metrics to Application Insights; no-op when empty |
+| `LLM_PRICE_INPUT_PER_M`, `LLM_PRICE_OUTPUT_PER_M` | `0.40`, `1.60` | orchestrator, agents | USD per million tokens for the cost metric |
+| `LOG_LEVEL` | `INFO` | all | JSON logs; secrets are masked |
+| `ORCHESTRATOR_ALLOW_LOCAL`, `ORCHESTRATOR_ALLOW_FAULTS` | off | orchestrator | Development only: local folders as sources, fault injection |
+| `FEEDBACK_API_TOKEN` | - (secret) | feedback API | Bearer token for developer feedback |
+| `MCP_HOST`, `MCP_PORT`, `MCP_ALLOWED_HOSTS` | `127.0.0.1`, per server, - | MCP servers | Listen address; accepted Host headers |
+| `CG_WORK_ROOT`, `CG_LOCAL_IMPORT_ROOT`, `CG_ALLOWED_GIT_HOSTS`, `CG_TOOL_TIMEOUT` | -, -, `github.com`, `300` s | repo-/analysis-mcp | Workspace, local import folder, allowed clone hosts, analyser timeout |
+| `BLOB_ACCOUNT_URL`, `REPORT_CONTAINER`, `KEYVAULT_URL` | - | - | Reserved; not used (reports are on the `state` share, secrets come from Key Vault references) |
 
 ## Local setup (Windows PowerShell)
 
@@ -249,6 +335,25 @@ RG=Azure SUFFIX=maulic bash infra/deploy.sh    # new image tag; apps get the con
   `evaluation/results/phase13/pr_testset.md`.
 - **Security review**: `docs/security-review.md` (ingress, identity and secrets,
   containers and pip-audit results, LLM risks, known gaps).
+
+## Reports, demo and handover (Phase 14)
+
+```powershell
+# HTML report of a stored scan (also served at GET /scans/{id}/report.html, with the API token)
+python scripts/render_report.py report.json --html report.html --pdf report.pdf   # PDF via Edge/Chrome
+python scripts/phase14_sample_report.py      # full scan of the seeded repo -> evaluation/results/phase14/
+python scripts/demo.py scan                  # demo helper (Docker Compose): scan, save, open the report
+```
+
+- The HTML report follows the report specification (section 7): executive summary,
+  scope and method, overview with the top 5 risky files, detailed findings, suppressed
+  findings, dependency and secret scan (masked), code quality, recommendations
+  (fix first / next / backlog), validation record and an appendix with configuration,
+  agent trace and the raw JSON. It is one printable page with no scripts, served with a
+  restrictive Content-Security-Policy; every value is escaped and secrets are masked.
+- Sample reports: `evaluation/results/phase14/sample_report.{json,html,pdf}`.
+- Design note: [`docs/design-note.md`](docs/design-note.md). Demo script (20 minutes,
+  preparation, fallbacks, cleanup): [`docs/demo-script.md`](docs/demo-script.md).
 
 ## Foundry and Microsoft Agent Framework (Phase 11)
 

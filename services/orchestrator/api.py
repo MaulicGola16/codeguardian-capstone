@@ -21,6 +21,7 @@ from contextlib import asynccontextmanager
 from typing import Annotated, Literal
 
 from fastapi import Depends, FastAPI, Header, HTTPException, status
+from fastapi.responses import HTMLResponse
 from pydantic import BaseModel, Field, model_validator
 
 from common.config import get_settings
@@ -156,6 +157,19 @@ def create_app(orchestrator: Orchestrator | None = None, token: str | None = Non
         if report is None:
             raise HTTPException(status.HTTP_404_NOT_FOUND, "no published report for this scan")
         return report
+
+    @app.get("/scans/{scan_id}/report.html", dependencies=auth, response_class=HTMLResponse)
+    async def get_report_html(scan_id: ScanId, o: Orch) -> HTMLResponse:
+        """The report as one printable page (report specification, section 7)."""
+        from common.report_html import render_html
+
+        report = o.deps.reports.load(scan_id)
+        if report is None:
+            raise HTTPException(status.HTTP_404_NOT_FOUND, "no published report for this scan")
+        return HTMLResponse(
+            render_html(report),
+            headers={"Content-Security-Policy": "default-src 'none'; style-src 'unsafe-inline'"},
+        )
 
     @app.post("/scans/{scan_id}/review", status_code=status.HTTP_202_ACCEPTED, dependencies=auth)
     async def review_scan(scan_id: ScanId, req: ReviewRequest, o: Orch) -> dict:
