@@ -65,6 +65,10 @@ class Settings(BaseSettings):
     max_files: int = Field(default=200, ge=1)
     max_tokens_per_file: int = Field(default=6000, ge=100)
     scan_timeout_seconds: int = Field(default=600, ge=10)
+    max_llm_files: int = Field(default=12, ge=1)  # files the scanner sends to the LLM per run
+    max_tool_calls: int = Field(default=120, ge=5)  # MCP + RAG tool calls per run
+    max_tool_rounds_per_file: int = Field(default=4, ge=1)  # LLM tool-use turns per file
+    llm_concurrency: int = Field(default=4, ge=1)
 
     log_level: str = "INFO"
 

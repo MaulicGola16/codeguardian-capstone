@@ -17,11 +17,13 @@ azure-search-documents>=11.6
 langchain-core>=0.3
 tiktoken>=0.8
 
+# Phase 5: scanner agent (LangChain on the Azure OpenAI chat deployment, MCP tools)
+langchain-openai>=0.3
+langchain-mcp-adapters>=0.1
+
 # Later phases (installed when that phase starts)
 # fastapi>=0.115            # Phase 8-10: service APIs and webhook
 # uvicorn>=0.30
-# langchain>=0.3            # Phase 5: agents
-# langchain-openai>=0.2
 # langgraph>=0.2            # Phase 8: orchestration
 # azure-cosmos>=4.7         # Phase 7: memory
 # azure-storage-blob>=12.22 # reports

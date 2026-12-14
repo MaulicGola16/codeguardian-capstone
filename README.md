@@ -19,7 +19,8 @@ it, and plain code makes the merge decision.
 | 2 | Repository, environment, shared schema | **Done** |
 | 3 | MCP servers (repo, analysis, GitHub) | **Done**: static baseline 17/24 defects, 9/9 vulnerabilities, 0 false positives |
 | 4 | RAG knowledge base | **Done**: 106 chunks in Azure AI Search, retrieval test 10/10 (target 9/10) |
-| 5-7 | Scanner, validation agents, memory | Not started |
+| 5 | Scanner agent (LangChain + MCP + RAG) | **Done**: 9/9 vulnerabilities every run; mean 19.7/24 defects, 0.7 false positives over 3 runs |
+| 6-7 | Validation agents, memory | Not started |
 | 8-9 | LangGraph orchestration, A2A services | Not started |
 | 10 | Pull request gate | Gate policy done; webhook not started |
 | 11-14 | Foundry/MAF, deployment, evaluation, demo | Evaluation scoring done |
@@ -45,6 +46,14 @@ rag/                      security knowledge base (section 4.6)
   retrieve.py             retrieve(query, language, k): hybrid keyword + vector search
   tool.py                 LangChain tool security_knowledge_search
 services/
+  scanner_agent/          Repo Scanner Agent (Phase 5)
+    agent.py              planning loop: inventory, static analysis, rank, LLM review, merge
+    analyst.py            per-file tool-use loop ending in structured SubmitFindings
+    prompts.py            system prompt (untrusted-data rule) and CandidateFinding schema
+    evidence.py           rejects findings whose quoted code is not in the file
+    merge.py              static + LLM merge without double counting
+    planner.py            source-file filter and risk ranking
+    toolbox.py            MCP tools via langchain-mcp-adapters, RAG tool, call/time budget
   pr_gate_agent/policy.py deterministic approve / block decision (section 4.4)
 scripts/
   mcp_smoke_test.py       end-to-end check of the running MCP servers
@@ -55,6 +64,7 @@ evaluation/
   evaluate.py             precision, recall and F1 against the ground truth
   rag_questions.csv       10 retrieval test questions with expected sources
   rag_eval.py             retrieval checkpoint; results in results/rag_retrieval_results.csv
+  results/                evaluation sheets and raw scanner output (scanner_baseline.md)
 tests/                    pytest suite
 docs/                     architecture page and presenter guide
 ```
@@ -93,6 +103,27 @@ the current documents); sections longer than 800 tokens are split with 12% overl
 Retrieval runs keyword and vector search together and filters by language (passages
 tagged `any` always match). Agents use it through the `security_knowledge_search`
 LangChain tool, which returns numbered passages with source citations.
+
+## Scanner agent (Phase 5)
+
+Needs the MCP servers running (`docker compose up -d`) and the Azure settings from Phase 4
+plus `CHAT_DEPLOYMENT`.
+
+```powershell
+python -m services.scanner_agent --local seeded_repo --repo-id seeded --score
+python -m services.scanner_agent --url https://github.com/<org>/<repo> --ref main
+```
+
+The agent lists the repository, runs every static analyser once, ranks source files by
+risk (path keywords, repo-wide pattern searches, static findings) and sends the top
+`MAX_LLM_FILES` files to the LLM. For each file the model may read other files, search
+the repository and query `security_knowledge_search`, then must return findings through
+the structured `SubmitFindings` tool. Code, not the model, sets each finding's file path,
+and a finding is kept only if its quoted code exists in that file (line numbers are
+corrected to where it is). Limits: `MAX_FILES`, `MAX_LLM_FILES`, `MAX_TOKENS_PER_FILE`,
+`MAX_TOOL_CALLS`, `MAX_TOOL_ROUNDS_PER_FILE`, `SCAN_TIMEOUT_SECONDS`. A run that hits a
+limit or loses a tool is marked `complete=false`, which the PR gate treats as a failure.
+Results: [`evaluation/results/scanner_baseline.md`](evaluation/results/scanner_baseline.md).
 
 ## Running the MCP servers (Phase 3)
 
