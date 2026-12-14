@@ -22,7 +22,8 @@ it, and plain code makes the merge decision.
 | 5 | Scanner agent (LangChain + MCP + RAG) | **Done**: 9/9 vulnerabilities every run; mean 19.7/24 defects, 0.7 false positives over 3 runs |
 | 6 | Validation agents | **Done**: 0 false positives after validation in 6/6 runs, no real defects lost; 7/7 planted bad candidates handled; corrupted report caught 4/4 every run |
 | 7 | Memory (Cosmos DB) | **Done**: findings history with new/existing/fixed, feedback API, suppression, LangGraph checkpointer; checkpoint in `evaluation/results/phase7/checkpoint.md` |
-| 8-9 | LangGraph orchestration, A2A services | Not started |
+| 8 | LangGraph orchestrator | **Done**: graph with parallel scan branches, report retry loop, human review, checkpointer and API; checkpoint in `evaluation/results/phase8/checkpoint.md` |
+| 9 | A2A services | Not started |
 | 10 | Pull request gate | Gate policy done; webhook not started |
 | 11-14 | Foundry/MAF, deployment, evaluation, demo | Evaluation scoring done |
 
@@ -67,11 +68,17 @@ services/
     history.py            new / existing / fixed tagging by fingerprint
     checkpointer.py       LangGraph checkpointer (short-term state survives restarts)
   feedback_api/app.py     FastAPI: mark findings false positive / accepted risk / fixed
-  scan_pipeline/          scan -> validate -> remember -> report -> check (Phase 8: LangGraph)
+  scan_pipeline/          sequential scan -> validate -> remember -> report -> check
+  orchestrator/           LangGraph workflow (Phase 8)
+    graph.py              nodes, conditional edges, fan-out, retry loop, human review
+    state.py              ScanState (section 4.8) with reducers for parallel branches
+    service.py            runs graphs in the background; status from the checkpointer
+    api.py                POST /scans, GET /scans/{id}, /report, /review
   pr_gate_agent/policy.py deterministic approve / block decision (section 4.4)
 scripts/
   mcp_smoke_test.py       end-to-end check of the running MCP servers
   phase7_checkpoint.py    scans twice with a false-positive decision in between
+  phase8_checkpoint.py    full scan, broken report and PR review through the API
 docker-compose.yml        local multi-service run
 evaluation/
   seeded_repo/            deliberately vulnerable test code (scan input only)
@@ -168,6 +175,40 @@ detail, no duplicates, well-formed CWE/OWASP ids (a missing reference is a warni
 LLM only judges whether each explanation matches the code, whether the fix is
 appropriate and whether the wording is clear. The result is approved, or a list of
 defects for the Report Generator. Results: `evaluation/results/phase6_results.md`.
+
+## Orchestrator (Phase 8)
+
+```powershell
+$env:ORCHESTRATOR_ALLOW_LOCAL = "1"        # allow scanning folders mounted in repo-mcp
+uvicorn services.orchestrator.api:app --port 8000
+Invoke-RestMethod -Method Post http://localhost:8000/scans -ContentType application/json `
+  -Body '{"local":"seeded_repo","repo_id":"seeded"}'
+Invoke-RestMethod http://localhost:8000/scans/<scan_id>
+```
+
+```
+prepare_repo ──Send per file group──▶ scan ×N (parallel) ──▶ validate_findings ──▶ build_report
+      │                                                                          ▲      │
+      └─ error / time budget ─▶ fail ◀── retries used up ── validate_report ─────┘◀─────┘
+                                                              │ approved
+                                   full scan ─▶ publish ◀─────┤
+                                   PR ─▶ decide_pr ─▶ (blocked by findings) human_review ─▶ publish
+```
+
+- **State** follows section 4.8; parallel branches merge `candidate_findings` and
+  `group_reports` with an `operator.add` reducer.
+- **Fan-out**: `prepare_repo` runs the inventory, static analysis and ranking once, then
+  splits the files chosen for LLM review into `SCAN_GROUPS` groups (by directory) and
+  sends one `scan` branch per group.
+- **Retry**: a rejected report goes back to `build_report` up to `REPORT_MAX_RETRIES`
+  times; a defect in the report entry itself is fixed by rebuilding, a defect in the
+  underlying finding (wrong path, lines or evidence) leaves that finding out. Then `fail`.
+- **Fail closed**: every node checks the global time budget (`SCAN_TIMEOUT_SECONDS`) and
+  turns exceptions into a route to `fail`; in PR mode `fail` sets the decision to block.
+- **Human review**: a PR blocked by findings pauses at `human_review` (LangGraph
+  `interrupt`); `POST /scans/{id}/review` with `override` or `keep_block` resumes it.
+- **Checkpointer**: SQLite (`CHECKPOINT_PATH`); status is read from the checkpoint, and
+  interrupted runs resume when the API restarts.
 
 ## Memory and feedback (Phase 7)
 

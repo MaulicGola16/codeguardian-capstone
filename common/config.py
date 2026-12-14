@@ -71,6 +71,12 @@ class Settings(BaseSettings):
     max_tool_rounds_per_file: int = Field(default=4, ge=1)  # LLM tool-use turns per file
     llm_concurrency: int = Field(default=4, ge=1)
 
+    # Orchestrator (Phase 8)
+    scan_groups: int = Field(default=3, ge=1)  # parallel scan branches
+    report_max_retries: int = Field(default=1, ge=0)  # report rebuilds before failing
+    checkpoint_path: str = ".state/checkpoints.sqlite"
+    report_dir: str = ".state/reports"  # local report store until Blob Storage (Phase 12)
+
     log_level: str = "INFO"
 
 

@@ -17,6 +17,7 @@ from __future__ import annotations
 
 import asyncio
 import time
+from dataclasses import dataclass, field
 
 from pydantic import BaseModel, Field
 
@@ -77,6 +78,15 @@ class ScanResult(BaseModel):
     limits: ScanLimits
 
 
+@dataclass
+class ScanPlan:
+    """Inventory, static findings and the files chosen for LLM review."""
+
+    result: ScanResult
+    static: list[Finding] = field(default_factory=list)
+    selected: list[RankedFile] = field(default_factory=list)
+
+
 def parse_numbered(text: str) -> list[tuple[int, str]]:
     """Parse repo-mcp read_file output ('N: code' per line)."""
     out = []
@@ -100,14 +110,20 @@ class ScannerAgent:
         return self._limits
 
     async def scan(self, repo: str, *, only_files: list[str] | None = None) -> ScanResult:
+        """Plan, review and merge in one call (the LangGraph orchestrator runs the steps
+        separately so it can review file groups in parallel)."""
         started = time.monotonic()
+        plan = await self.plan(repo, only_files=only_files)
+        analyses = await self.review(repo, plan.selected, plan.static, plan.result)
+        return self.finish(plan, analyses, started)
+
+    async def plan(self, repo: str, *, only_files: list[str] | None = None) -> ScanPlan:
+        """Steps 1-3: inventory, static analysis and risk ranking."""
         lim = self._limits
         tb = self._toolbox
         result = ScanResult(repo=repo, complete=True, findings=[], limits=lim)
-        static: list[Finding] = []
-
+        plan = ScanPlan(result=result)
         try:
-            # 1. inventory
             all_files = await tb.list_files(repo, "**/*")
             result.files_total = len(all_files)
             sources = source_files(all_files)
@@ -120,43 +136,60 @@ class ScannerAgent:
                     {"path": p, "reason": "max_files"} for p in sources[lim.max_files :]
                 ]
                 sources = sources[: lim.max_files]
-
-            # 2. static analysis
-            static = await self._static_analysis(repo, result, set(sources), only_files)
-
-            # 3. rank
+            plan.static = await self._static_analysis(repo, result, set(sources), only_files)
             signals = await self._content_signals(repo, set(sources))
-            ranked = rank_files(sources, signals, static)
+            ranked = rank_files(sources, signals, plan.static)
             result.ranked = [r.as_dict() for r in ranked]
-
-            # 4. LLM review of the top files
-            selected = ranked[: lim.max_llm_files]
+            plan.selected = ranked[: lim.max_llm_files]
             result.skipped += [
                 {"path": r.path, "reason": "max_llm_files"} for r in ranked[lim.max_llm_files :]
             ]
-            analyses = await self._analyse_files(repo, selected, static, result)
         except BudgetExceeded as exc:
             result.complete = False
             result.errors.append(f"budget: {exc}")
-            analyses = []
         except Exception as exc:  # noqa: BLE001 - report, never crash the pipeline
             result.complete = False
             result.errors.append(f"scan failed: {type(exc).__name__}: {str(exc)[:300]}")
-            analyses = []
+        return plan
 
-        # 5. merge
+    async def review(
+        self,
+        repo: str,
+        targets: list[RankedFile],
+        static: list[Finding],
+        result: ScanResult,
+    ) -> list[FileAnalysis]:
+        """Step 4: LLM review of the given files (errors are recorded in result)."""
+        if not targets:
+            return []
+        try:
+            return await self._analyse_files(repo, targets, static, result)
+        except BudgetExceeded as exc:
+            result.complete = False
+            result.errors.append(f"budget: {exc}")
+        except Exception as exc:  # noqa: BLE001
+            result.complete = False
+            result.errors.append(f"review failed: {type(exc).__name__}: {str(exc)[:300]}")
+        return []
+
+    def finish(
+        self, plan: ScanPlan, analyses: list[FileAnalysis], started: float | None = None
+    ) -> ScanResult:
+        """Step 5: merge static and LLM findings into the final result."""
+        result = plan.result
         llm_findings = [f for a in analyses for f in a.findings]
         result.rejected = [r.as_dict() for a in analyses for r in a.rejected]
-        result.findings, result.duplicates_dropped = merge_findings(static, llm_findings)
-        result.static_findings = len(static)
+        result.findings, result.duplicates_dropped = merge_findings(plan.static, llm_findings)
+        result.static_findings = len(plan.static)
         result.llm_findings = len(llm_findings)
-        result.tool_calls = tb.budget.tool_calls
-        result.llm_calls = tb.budget.llm_calls
-        result.seconds = round(time.monotonic() - started, 1)
+        result.tool_calls = self._toolbox.budget.tool_calls
+        result.llm_calls = self._toolbox.budget.llm_calls
+        if started is not None:
+            result.seconds = round(time.monotonic() - started, 1)
         log.info(
             "scan finished",
             extra={
-                "repo": repo,
+                "repo": result.repo,
                 "complete": result.complete,
                 "findings": len(result.findings),
                 "tool_calls": result.tool_calls,

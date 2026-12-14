@@ -1,0 +1,115 @@
+{
+ "report_id": "rpt-e2d67a778873",
+ "repo": "seeded-68b451-pr",
+ "generated_at": "2026-12-14T11:09:06+00:00",
+ "scan_complete": true,
+ "summary": {
+  "total": 3,
+  "by_severity": {
+   "critical": 2,
+   "major": 1,
+   "minor": 0,
+   "info": 0
+  },
+  "by_category": {
+   "vulnerability": 2,
+   "bug": 1,
+   "code_smell": 0,
+   "error": 0
+  },
+  "blocking": 3,
+  "new": 3,
+  "existing": 0,
+  "fixed": 0,
+  "suppressed": 0
+ },
+ "findings": [
+  {
+   "id": "semgrep-59a29618b2",
+   "category": "vulnerability",
+   "severity": "critical",
+   "title": "SQL statement built with string formatting",
+   "file_path": "shop/db.py",
+   "start_line": 16,
+   "end_line": 16,
+   "evidence": "        query = \"SELECT id, name, email FROM users WHERE name = '%s'\" % name",
+   "explanation": "SQL statement built with string formatting. Input that reaches it can change the query; use a parameterised query instead. Also reported by: bandit B608.\n\nValidation (confirmed, confidence 1.00, reachable): Line 16 uses string formatting with untrusted input 'name' to build the SQL query, which is executed on line 17, enabling SQL injection.",
+   "rule_id": "cg-python-sql-injection",
+   "cwe": "CWE-89",
+   "owasp": "A03:2021 Injection",
+   "suggested_fix": "cursor.execute(\"SELECT ... WHERE name = ?\", (name,))",
+   "source": "semgrep",
+   "confidence": 1.0,
+   "validated": true
+  },
+  {
+   "id": "semgrep-f2c185793f",
+   "category": "vulnerability",
+   "severity": "critical",
+   "title": "SQL statement built with string formatting",
+   "file_path": "shop/db.py",
+   "start_line": 30,
+   "end_line": 30,
+   "evidence": "        cursor.execute(f\"SELECT id, name, price FROM products WHERE name LIKE '%{term}%'\")",
+   "explanation": "SQL statement built with string formatting. Input that reaches it can change the query; use a parameterised query instead. Also reported by: bandit B608.\n\nValidation (confirmed, confidence 1.00, reachable): Line 30 uses an f-string with untrusted input 'term' to build the SQL query, which is executed directly, enabling SQL injection.",
+   "rule_id": "cg-python-sql-injection",
+   "cwe": "CWE-89",
+   "owasp": "A03:2021 Injection",
+   "suggested_fix": "cursor.execute(\"SELECT ... WHERE name = ?\", (name,))",
+   "source": "semgrep",
+   "confidence": 1.0,
+   "validated": true
+  },
+  {
+   "id": "LLM-dfc8c55e464e",
+   "category": "bug",
+   "severity": "major",
+   "title": "Missing None check after fetchone() in get_user_email",
+   "file_path": "shop/db.py",
+   "start_line": 43,
+   "end_line": 45,
+   "evidence": "def get_user_email(name):\n    user = get_user_by_name(name)\n    return user[2].lower()",
+   "explanation": "The function get_user_email calls get_user_by_name which returns the result of cursor.fetchone(). If no user is found, fetchone() returns None. The code then tries to index None, causing a TypeError at runtime. A None check should be added to handle the case where the user is not found.\n\nReferences: [1] source: CodeGuardian remediation patterns: Fix: fetchone result used without a None check (Python) | CWE-476\n\nValidation (confirmed, confidence 1.00, reachable): Line 45 accesses user[2] without checking if user is None, which can happen if get_user_by_name returns None when no user is found.",
+   "rule_id": "llm-review",
+   "cwe": "CWE-476",
+   "owasp": null,
+   "suggested_fix": "def get_user_email(name):\n    user = get_user_by_name(name)\n    if user is None:\n        return None  # or raise an exception\n    return user[2].lower()",
+   "source": "llm",
+   "confidence": 1.0,
+   "validated": true
+  }
+ ],
+ "changes": {
+  "semgrep-59a29618b2": "new",
+  "semgrep-f2c185793f": "new",
+  "LLM-dfc8c55e464e": "new"
+ },
+ "fixed": [],
+ "suppressed": [],
+ "decision": {
+  "decision": "approve",
+  "reasons": [
+   "3 blocking finding(s); worst severity is critical.",
+   "Approved by reviewer override: accepted for the demo; fix tracked in a follow-up"
+  ],
+  "blocking": [
+   "semgrep-59a29618b2",
+   "semgrep-f2c185793f",
+   "LLM-dfc8c55e464e"
+  ],
+  "warnings": [],
+  "counts": {
+   "critical": 2,
+   "major": 1
+  },
+  "check_conclusion": "success",
+  "review_event": "APPROVE",
+  "override": {
+   "action": "override",
+   "reviewer": "lead@example.com",
+   "reason": "accepted for the demo; fix tracked in a follow-up",
+   "at": "2026-12-14T11:09:14+00:00"
+  }
+ },
+ "scan_id": "scan-aeda8e940f32"
+}
