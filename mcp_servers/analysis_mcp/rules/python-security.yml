@@ -1,0 +1,139 @@
+# CodeGuardian AI Semgrep rules for Python.
+# Shipped with the analysis container so scans work offline and give the same
+# results every run. Override with SEMGREP_CONFIG (for example "p/python").
+rules:
+  - id: cg-python-sql-injection
+    languages: [python]
+    severity: ERROR
+    message: >-
+      SQL statement built with string formatting. Input that reaches it can change
+      the query; use a parameterised query instead.
+    metadata:
+      cwe: ["CWE-89: Improper Neutralization of Special Elements used in an SQL Command"]
+      owasp: ["A03:2021 - Injection"]
+      category: security
+      fix: 'cursor.execute("SELECT ... WHERE name = ?", (name,))'
+    pattern-either:
+      - pattern: $CUR.execute(f"...", ...)
+      - pattern: $CUR.execute("..." % $X, ...)
+      - pattern: $CUR.execute("..." + $X, ...)
+      - pattern: $CUR.execute("...".format(...), ...)
+      - patterns:
+          - pattern-either:
+              - pattern: $Q = "$SQL" % $X
+              - pattern: $Q = "$SQL".format(...)
+              - pattern: $Q = "$SQL" + $X
+          - metavariable-regex:
+              metavariable: $SQL
+              regex: (?i)\b(select|insert|update|delete)\b
+
+  - id: cg-python-subprocess-shell
+    languages: [python]
+    severity: ERROR
+    message: >-
+      subprocess call with shell=True. Any input in the command can run extra
+      shell commands; pass an argument list without shell=True.
+    metadata:
+      cwe: ["CWE-78: Improper Neutralization of Special Elements used in an OS Command"]
+      owasp: ["A03:2021 - Injection"]
+      category: security
+      fix: 'subprocess.run(["ping", "-c", "1", host], check=False)'
+    pattern: subprocess.$FUNC(..., shell=True, ...)
+
+  - id: cg-python-os-system
+    languages: [python]
+    severity: ERROR
+    message: >-
+      os.system with a built command string runs through the shell; input can
+      inject commands. Use subprocess.run with an argument list.
+    metadata:
+      cwe: ["CWE-78: Improper Neutralization of Special Elements used in an OS Command"]
+      owasp: ["A03:2021 - Injection"]
+      category: security
+      fix: 'subprocess.run(["tar", "czf", target, path], check=True)'
+    patterns:
+      - pattern-either:
+          - pattern: os.system($X)
+          - pattern: os.popen($X, ...)
+      - pattern-not: os.system("...")
+      - pattern-not: os.popen("...", ...)
+
+  - id: cg-python-pickle-load
+    languages: [python]
+    severity: ERROR
+    message: >-
+      pickle can run arbitrary code while loading. Never unpickle data that a
+      user can influence; use JSON or a signed format.
+    metadata:
+      cwe: ["CWE-502: Deserialization of Untrusted Data"]
+      owasp: ["A08:2021 - Software and Data Integrity Failures"]
+      category: security
+      fix: "data = json.loads(raw)  # and verify a signature if it comes from a client"
+    pattern-either:
+      - pattern: pickle.loads(...)
+      - pattern: pickle.load(...)
+
+  - id: cg-python-yaml-unsafe-load
+    languages: [python]
+    severity: ERROR
+    message: yaml.load without SafeLoader can construct arbitrary Python objects.
+    metadata:
+      cwe: ["CWE-502: Deserialization of Untrusted Data"]
+      owasp: ["A08:2021 - Software and Data Integrity Failures"]
+      category: security
+      fix: "yaml.safe_load(stream)"
+    patterns:
+      - pattern: yaml.load(...)
+      - pattern-not: yaml.load(..., Loader=yaml.SafeLoader, ...)
+      - pattern-not: yaml.load(..., Loader=yaml.CSafeLoader, ...)
+
+  - id: cg-python-weak-hash
+    languages: [python]
+    severity: WARNING
+    message: >-
+      MD5 and SHA-1 are broken for security use. For passwords use a slow,
+      salted hash such as bcrypt, scrypt or argon2.
+    metadata:
+      cwe: ["CWE-328: Use of Weak Hash"]
+      owasp: ["A02:2021 - Cryptographic Failures"]
+      category: security
+      fix: "hashlib.scrypt(password.encode(), salt=salt, n=2**14, r=8, p=1)"
+    pattern-either:
+      - pattern: hashlib.md5(...)
+      - pattern: hashlib.sha1(...)
+
+  - id: cg-python-hardcoded-secret
+    languages: [python]
+    severity: ERROR
+    message: >-
+      A credential is hard-coded in source. Anyone with the code has it, and it
+      cannot be rotated without a release. Load it from Key Vault or the environment.
+    metadata:
+      cwe: ["CWE-798: Use of Hard-coded Credentials"]
+      owasp: ["A07:2021 - Identification and Authentication Failures"]
+      category: security
+      fix: 'DB_PASSWORD = os.environ["DB_PASSWORD"]'
+    patterns:
+      - pattern: $NAME = "$VALUE"
+      - metavariable-regex:
+          metavariable: $NAME
+          regex: (?i).*(password|passwd|pwd|secret|api_?key|token|private_?key).*
+      - metavariable-regex:
+          metavariable: $VALUE
+          regex: ^.{6,}$
+
+  - id: cg-python-eval
+    languages: [python]
+    severity: ERROR
+    message: eval or exec on a non-literal value can run arbitrary code.
+    metadata:
+      cwe: ["CWE-95: Improper Neutralization of Directives in Dynamically Evaluated Code"]
+      owasp: ["A03:2021 - Injection"]
+      category: security
+      fix: "Parse the input explicitly, for example with ast.literal_eval for literals."
+    patterns:
+      - pattern-either:
+          - pattern: eval($X, ...)
+          - pattern: exec($X, ...)
+      - pattern-not: eval("...", ...)
+      - pattern-not: exec("...", ...)

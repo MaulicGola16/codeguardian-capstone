@@ -15,9 +15,9 @@ it, and plain code makes the merge decision.
 
 | Phase | What | Status |
 |---|---|---|
-| 1 | Azure foundation | Not started (needs subscription details) |
+| 1 | Azure foundation | In progress (Foundry and model deployments) |
 | 2 | Repository, environment, shared schema | **Done** |
-| 3 | MCP servers (repo, analysis, GitHub) | Not started |
+| 3 | MCP servers (repo, analysis, GitHub) | **Done**: static baseline 17/24 defects, 9/9 vulnerabilities, 0 false positives |
 | 4 | RAG knowledge base | Not started |
 | 5-7 | Scanner, validation agents, memory | Not started |
 | 8-9 | LangGraph orchestration, A2A services | Not started |
@@ -31,8 +31,17 @@ common/                   shared package used by every service
   models.py               Finding schema, severity, fingerprint
   config.py               settings from environment / .env (Appendix B)
   logging.py              JSON logs with secret masking and scan_id
+mcp_servers/               tools for agents, one container each (section 4.7)
+  server_base.py          shared host/port, /health, DNS-rebinding guard
+  repo_mcp/               clone, list, read line ranges, search, hash (sandboxed paths)
+  analysis_mcp/           Semgrep, Bandit, pip-audit, Gitleaks, Ruff -> Finding JSON
+    rules/                CodeGuardian Semgrep rules (offline, deterministic)
+  github_mcp/             PR files and diff, check runs, reviews, comments
 services/
   pr_gate_agent/policy.py deterministic approve / block decision (section 4.4)
+scripts/
+  mcp_smoke_test.py       end-to-end check of the running MCP servers
+docker-compose.yml        local multi-service run
 evaluation/
   seeded_repo/            deliberately vulnerable test code (scan input only)
   ground_truth.csv        every planted defect: file, line, category, severity, CWE
@@ -41,8 +50,8 @@ tests/                    pytest suite
 docs/                     architecture page and presenter guide
 ```
 
-Folders for the MCP servers, RAG, agents, orchestrator and infrastructure are added
-as each phase starts (layout from Appendix A of the guide).
+Folders for RAG, agents, the orchestrator and infrastructure are added as each phase
+starts (layout from Appendix A of the guide).
 
 ## Local setup (Windows PowerShell)
 
@@ -56,6 +65,27 @@ ruff check .
 ```
 
 Optional: `pre-commit install` adds Ruff and Gitleaks checks to every commit.
+
+## Running the MCP servers (Phase 3)
+
+```powershell
+docker compose up -d --build              # repo-mcp :8101, analysis-mcp :8102, github-mcp :8103
+python scripts/mcp_smoke_test.py          # import the seeded repo, run all analysers, score
+docker compose down
+```
+
+Each server speaks MCP over streamable HTTP at `http://localhost:<port>/mcp` and has a
+`/health` endpoint. Explore the tools with the MCP Inspector:
+`npx @modelcontextprotocol/inspector` and connect to `http://localhost:8101/mcp`.
+
+Safety built in: repo-mcp rejects any path that leaves a repository (including
+symlinks) and only clones https URLs from allowed hosts; analysis-mcp reads the
+workspace read-only and never installs or runs scanned code; github-mcp uses a
+read token for reads and a separate write token for checks and reviews, and masks
+secrets in everything it posts. Ports are bound to localhost only.
+
+For github-mcp, put `GITHUB_READ_TOKEN` and `GITHUB_WRITE_TOKEN` (or a single
+`GITHUB_TOKEN` for testing) in `.env`. Phase 10 replaces them with GitHub App tokens.
 
 ## Scoring a scan against the seeded repository
 

@@ -51,6 +51,7 @@ def test_guide_example_json_validates():
         {"category": "style"},
         {"severity": "high"},
         {"evidence": ""},
+        {"evidence": "   "},
         {"unexpected_field": "x"},
     ],
 )

@@ -2,3 +2,8 @@
 pytest>=8.0
 ruff>=0.6
 pre-commit>=3.7
+
+# Static analysers, to run analysis-mcp outside Docker (gitleaks is container-only)
+semgrep>=1.100
+bandit>=1.7
+pip-audit>=2.7

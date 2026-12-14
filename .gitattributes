@@ -1,0 +1,4 @@
+# Keep LF endings in the repo and in containers, whatever the OS of the checkout.
+* text=auto eol=lf
+*.docx binary
+*.png binary

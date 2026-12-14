@@ -1,0 +1,45 @@
+# Local multi-service run. Phase 3: the three MCP servers.
+#   docker compose up --build
+# Ports are bound to 127.0.0.1 only. Agents and the orchestrator join in later phases.
+name: codeguardian
+
+services:
+  repo-mcp:
+    build:
+      context: .
+      dockerfile: mcp_servers/repo_mcp/Dockerfile
+    environment:
+      MCP_ALLOWED_HOSTS: "repo-mcp:8000,localhost:8101,127.0.0.1:8101"
+      CG_ALLOWED_GIT_HOSTS: github.com
+      CG_LOCAL_IMPORT_ROOT: /import   # lets import_local_repo copy the seeded repo
+    volumes:
+      - work:/work
+      - ./evaluation:/import:ro
+    ports:
+      - "127.0.0.1:8101:8000"
+
+  analysis-mcp:
+    build:
+      context: .
+      dockerfile: mcp_servers/analysis_mcp/Dockerfile
+    environment:
+      MCP_ALLOWED_HOSTS: "analysis-mcp:8000,localhost:8102,127.0.0.1:8102"
+    volumes:
+      - work:/work:ro   # reads what repo-mcp cloned; cannot change it
+    ports:
+      - "127.0.0.1:8102:8000"
+
+  github-mcp:
+    build:
+      context: .
+      dockerfile: mcp_servers/github_mcp/Dockerfile
+    environment:
+      MCP_ALLOWED_HOSTS: "github-mcp:8000,localhost:8103,127.0.0.1:8103"
+      GITHUB_READ_TOKEN: ${GITHUB_READ_TOKEN:-}
+      GITHUB_WRITE_TOKEN: ${GITHUB_WRITE_TOKEN:-}
+      GITHUB_TOKEN: ${GITHUB_TOKEN:-}
+    ports:
+      - "127.0.0.1:8103:8000"
+
+volumes:
+  work: {}

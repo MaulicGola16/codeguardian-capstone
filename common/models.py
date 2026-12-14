@@ -49,7 +49,8 @@ def normalise_snippet(snippet: str) -> str:
 class Finding(BaseModel):
     """One issue found in the code. LLM output must fit this exactly."""
 
-    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+    # No whitespace stripping: evidence must match the file byte for byte, indentation included.
+    model_config = ConfigDict(extra="forbid")
 
     id: str = Field(min_length=1)
     category: Category
@@ -79,6 +80,13 @@ class Finding(BaseModel):
         if not value or path.is_absolute() or _WINDOWS_DRIVE_RE.match(value) or ".." in path.parts:
             raise ValueError("file_path must be a relative path inside the repository")
         return str(path)
+
+    @field_validator("id", "title", "evidence")
+    @classmethod
+    def _not_blank(cls, value: str) -> str:
+        if not value.strip():
+            raise ValueError("must not be blank")
+        return value
 
     @field_validator("cwe")
     @classmethod
