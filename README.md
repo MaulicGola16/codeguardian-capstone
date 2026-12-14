@@ -18,7 +18,7 @@ it, and plain code makes the merge decision.
 | 1 | Azure foundation | In progress (Foundry and model deployments) |
 | 2 | Repository, environment, shared schema | **Done** |
 | 3 | MCP servers (repo, analysis, GitHub) | **Done**: static baseline 17/24 defects, 9/9 vulnerabilities, 0 false positives |
-| 4 | RAG knowledge base | Not started |
+| 4 | RAG knowledge base | **Done**: 106 chunks in Azure AI Search, retrieval test 10/10 (target 9/10) |
 | 5-7 | Scanner, validation agents, memory | Not started |
 | 8-9 | LangGraph orchestration, A2A services | Not started |
 | 10 | Pull request gate | Gate policy done; webhook not started |
@@ -37,6 +37,13 @@ mcp_servers/               tools for agents, one container each (section 4.7)
   analysis_mcp/           Semgrep, Bandit, pip-audit, Gitleaks, Ruff -> Finding JSON
     rules/                CodeGuardian Semgrep rules (offline, deterministic)
   github_mcp/             PR files and diff, check runs, reviews, comments
+rag/                      security knowledge base (section 4.6)
+  data/                   OWASP, CWE, language guides, org standards, fix patterns (SOURCES.md)
+  documents.py            front matter + heading-based chunking with overlap
+  index_schema.py         Azure AI Search index (vector + filterable metadata)
+  ingest.py               chunk, embed, upload; removes stale chunks
+  retrieve.py             retrieve(query, language, k): hybrid keyword + vector search
+  tool.py                 LangChain tool security_knowledge_search
 services/
   pr_gate_agent/policy.py deterministic approve / block decision (section 4.4)
 scripts/
@@ -46,11 +53,13 @@ evaluation/
   seeded_repo/            deliberately vulnerable test code (scan input only)
   ground_truth.csv        every planted defect: file, line, category, severity, CWE
   evaluate.py             precision, recall and F1 against the ground truth
+  rag_questions.csv       10 retrieval test questions with expected sources
+  rag_eval.py             retrieval checkpoint; results in results/rag_retrieval_results.csv
 tests/                    pytest suite
 docs/                     architecture page and presenter guide
 ```
 
-Folders for RAG, agents, the orchestrator and infrastructure are added as each phase
+Folders for agents, the orchestrator and infrastructure are added as each phase
 starts (layout from Appendix A of the guide).
 
 ## Local setup (Windows PowerShell)
@@ -65,6 +74,25 @@ ruff check .
 ```
 
 Optional: `pre-commit install` adds Ruff and Gitleaks checks to every commit.
+
+## RAG knowledge base (Phase 4)
+
+Needs `AOAI_ENDPOINT`, `EMBED_DEPLOYMENT`, `SEARCH_ENDPOINT` and `SEARCH_INDEX` in `.env`.
+Access uses Entra ID (`az login` or managed identity) when the identity has the data roles
+*Cognitive Services OpenAI User* and *Search Index Data Contributor*; otherwise set
+`AOAI_API_KEY` and `SEARCH_API_KEY` in `.env` (never in code or git).
+
+```powershell
+python -m rag.ingest --dry-run     # chunk only: counts and token sizes
+python -m rag.ingest               # create/update the index, embed and upload
+python -m evaluation.rag_eval      # 10-question retrieval checkpoint (target 9/10)
+```
+
+Each section, CWE entry, organisation rule or fix pair is one chunk (40-240 tokens with
+the current documents); sections longer than 800 tokens are split with 12% overlap.
+Retrieval runs keyword and vector search together and filters by language (passages
+tagged `any` always match). Agents use it through the `security_knowledge_search`
+LangChain tool, which returns numbered passages with source citations.
 
 ## Running the MCP servers (Phase 3)
 

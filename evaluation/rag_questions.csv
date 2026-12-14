@@ -1,0 +1,11 @@
+id,question,language,expected_docs,expected_cwe
+RQ-01,How should SQL queries be built safely in Python?,python,owasp/cheatsheet-sql-injection|language/python-secure-coding|fixes/remediation-patterns|cwe/cwe-selected,CWE-89
+RQ-02,Is it safe to call subprocess with shell=True on a hostname the user typed?,python,owasp/cheatsheet-os-command-injection|language/python-secure-coding|fixes/remediation-patterns|cwe/cwe-selected,CWE-78
+RQ-03,Can session data from a cookie be loaded with pickle.loads?,python,owasp/cheatsheet-deserialization|language/python-secure-coding|fixes/remediation-patterns|cwe/cwe-selected,CWE-502
+RQ-04,Which hashing algorithm should be used to store user passwords instead of MD5?,python,owasp/cheatsheet-password-storage|fixes/remediation-patterns|cwe/cwe-selected,CWE-916|CWE-328
+RQ-05,Where should database passwords and API keys be kept instead of settings.py?,python,owasp/cheatsheet-secrets-management|fixes/remediation-patterns|cwe/cwe-selected|org/org-coding-standards|language/python-secure-coding,CWE-798
+RQ-06,How do I prevent cross-site scripting when writing user input into the DOM?,javascript,owasp/cheatsheet-xss|language/javascript-secure-coding|fixes/remediation-patterns|cwe/cwe-selected,CWE-79
+RQ-07,Our requirements.txt pins PyYAML 5.3.1; is that a security problem?,python,cwe/cwe-selected|fixes/remediation-patterns|owasp/owasp-top-10-2021|owasp/cheatsheet-deserialization,CWE-1395
+RQ-08,What does our organisation's standard require for error handling and exceptions?,,org/org-coding-standards,
+RQ-09,How do I fix a file handle or database connection that is never closed?,python,cwe/cwe-selected|fixes/remediation-patterns,CWE-772
+RQ-10,How can a server that fetches user-supplied URLs be protected from SSRF?,,owasp/owasp-top-10-2021|cwe/cwe-selected,CWE-918

@@ -17,12 +17,16 @@ class Settings(BaseSettings):
 
     # Azure OpenAI
     aoai_endpoint: str | None = None
+    # Prefer Entra ID (managed identity / az login). The key is a fallback for local runs
+    # when the identity has no data-plane role; in Azure it comes from Key Vault.
+    aoai_api_key: SecretStr | None = None
     aoai_api_version: str | None = None
     chat_deployment: str = "chat"
     embed_deployment: str = "embed"
 
     # Azure AI Search
     search_endpoint: str | None = None
+    search_api_key: SecretStr | None = None  # fallback when Entra ID lacks data-plane roles
     search_index: str = "security-knowledge"
 
     # Cosmos DB
