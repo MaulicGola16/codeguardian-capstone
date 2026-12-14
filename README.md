@@ -189,6 +189,31 @@ LLM only judges whether each explanation matches the code, whether the fix is
 appropriate and whether the wording is clear. The result is approved, or a list of
 defects for the Report Generator. Results: `evaluation/results/phase6_results.md`.
 
+## Deployment to Azure Container Apps (Phase 12)
+
+```bash
+az login
+RG=Azure LOCATION=eastus SUFFIX=maulic bash infra/deploy.sh      # BUILD=local to use docker
+RG=Azure SUFFIX=maulic bash infra/destroy.sh                      # remove it again
+```
+
+`infra/deploy.sh` is repeatable: it creates what is missing and updates every app to the
+images of the current git commit.
+
+- **Images**: built with ACR Tasks (`az acr build`) and tagged with the git commit id.
+- **Apps**: the Orchestrator has external HTTPS ingress (API and `/webhooks/github`); the
+  five agents and three MCP servers have internal ingress only and call each other as
+  `http://<app>` inside the environment. Agents scale 0 to 5 replicas on HTTP concurrency;
+  the Orchestrator runs one replica (in-process run tasks, single-writer checkpoint).
+- **Secrets**: read from `.env` into Key Vault and referenced by each app through one
+  user-assigned managed identity (Key Vault access policies, so no role assignment is
+  needed); each app gets only the secrets it uses. The registry pull password is also a
+  Key Vault secret.
+- **Storage**: Azure Files share `work` is mounted by repo-mcp (clones) and analysis-mcp
+  (scans); share `state` holds the Orchestrator's checkpoints and reports.
+- **Logs**: every container logs JSON to the environment's Log Analytics workspace; query
+  `ContainerAppConsoleLogs_CL` and filter on the scan id.
+
 ## Foundry and Microsoft Agent Framework (Phase 11)
 
 **11A, Report Validation Agent on Foundry Agent Service.** `python -m services.foundry

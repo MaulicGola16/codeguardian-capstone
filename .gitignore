@@ -35,3 +35,7 @@ Thumbs.db
 
 # LangGraph checkpoints (local short-term memory)
 .state/
+
+# rendered Container Apps definitions (deploy.sh)
+.deploy/
+deploy.log
