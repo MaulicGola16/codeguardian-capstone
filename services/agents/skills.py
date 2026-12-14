@@ -1,0 +1,252 @@
+"""Agent skills: each takes and returns plain JSON, so the same code runs in-process or
+behind an A2A endpoint.
+
+    scanner-agent           plan_scan, scan_files, scan_diff
+    validator-agent         validate_findings
+    report-agent            build_report
+    report-validator-agent  validate_report
+    pr-gate-agent           decide_pr, publish_result
+"""
+
+from __future__ import annotations
+
+from collections.abc import Awaitable, Callable
+from dataclasses import dataclass, field
+from typing import Any
+
+from common.config import Settings, get_settings
+from common.models import Finding
+from common.report import build_report as make_report
+from services.code_validator_agent.validator import CodeValidator
+from services.pr_gate_agent.policy import decide
+from services.report_validator_agent.agent import ReportValidator
+from services.scanner_agent.agent import ScannerAgent, ScanResult
+from services.scanner_agent.merge import merge_findings
+from services.scanner_agent.planner import RankedFile, group_files
+from services.scanner_agent.toolbox import Toolbox
+
+# Report defects the report builder corrects by leaving the finding out.
+EXCLUDABLE = {
+    "path_not_found",
+    "line_out_of_range",
+    "evidence_mismatch",
+    "invalid_finding",
+    "missing_fields",
+    "bad_cwe",
+    "bad_owasp",
+}
+
+
+@dataclass
+class Runtime:
+    """What a skill may use. Each call gets a fresh toolbox (with its own budget)."""
+
+    settings: Settings = field(default_factory=get_settings)
+    model_factory: Callable[[], Any] | None = None
+    memory_factory: Callable[[], Any] | None = None
+    toolbox_factory: Callable[[], Awaitable[Toolbox]] | None = None
+    _model: Any = None
+    _memory: Any = None
+
+    @property
+    def model(self):
+        if self._model is None and self.model_factory:
+            self._model = self.model_factory()
+        return self._model
+
+    @property
+    def memory(self):
+        if self._memory is None and self.memory_factory:
+            self._memory = self.memory_factory()
+        return self._memory
+
+    async def toolbox(self) -> Toolbox:
+        if self.toolbox_factory is None:
+            raise RuntimeError("this agent has no MCP toolbox")
+        return await self.toolbox_factory()
+
+
+def findings(items: list[dict] | None) -> list[Finding]:
+    return [Finding.model_validate(f) for f in items or []]
+
+
+def dump(items: list[Finding]) -> list[dict]:
+    return [f.model_dump(mode="json") for f in items]
+
+
+def _ranked(items: list[dict]) -> list[RankedFile]:
+    return [
+        RankedFile(g["path"], g["language"], int(g["score"]), list(g["reasons"])) for g in items
+    ]
+
+
+def _ranked_dump(items: list[RankedFile]) -> list[dict]:
+    return [
+        {"path": r.path, "language": r.language, "score": r.score, "reasons": r.reasons}
+        for r in items
+    ]
+
+
+# ------------------------------------------------------------------ scanner-agent
+
+
+async def plan_scan(p: dict, rt: Runtime) -> dict:
+    """Import or clone the repository, inventory it, run static analysis once and rank the
+    files; return the files for LLM review split into groups for parallel scanning."""
+    tb = await rt.toolbox()
+    source = p.get("source") or {}
+    if source.get("local"):
+        info = await tb.import_local_repo(source["local"], p["repo"])
+    elif source.get("url"):
+        info = await tb.clone_repo(source["url"], source.get("ref"), p["repo"])
+    else:
+        info = {"repo_id": p["repo"]}
+    repo = info["repo_id"]
+    plan = await ScannerAgent(tb, rt.model, rt.settings).plan(repo, only_files=p.get("files"))
+    groups = group_files(plan.selected, int(p.get("groups") or rt.settings.scan_groups))
+    return {
+        "repo": repo,
+        "commit": info.get("commit"),
+        "static_findings": dump(plan.static),
+        "scan_plan": plan.result.model_dump(mode="json"),
+        "file_groups": [_ranked_dump(g) for g in groups],
+        "plan_complete": plan.result.complete,
+        "errors": plan.result.errors,
+    }
+
+
+async def scan_files(p: dict, rt: Runtime) -> dict:
+    """LLM review of one group of files (one parallel branch)."""
+    tb = await rt.toolbox()
+    agent = ScannerAgent(tb, rt.model, rt.settings)
+    partial = ScanResult(repo=p["repo"], complete=True, findings=[], limits=agent.limits)
+    targets = _ranked(p["group"])
+    analyses = await agent.review(p["repo"], targets, findings(p.get("static_findings")), partial)
+    return {
+        "candidate_findings": [f.model_dump(mode="json") for a in analyses for f in a.findings],
+        "group_report": {
+            "files": [t.path for t in targets],
+            "complete": partial.complete,
+            "analysed": partial.analysed,
+            "rejected": [r.as_dict() for a in analyses for r in a.rejected],
+            "errors": partial.errors,
+        },
+    }
+
+
+async def scan_diff(p: dict, rt: Runtime) -> dict:
+    """Scan only the given (changed) files end to end: plan, review, merge."""
+    tb = await rt.toolbox()
+    result = await ScannerAgent(tb, rt.model, rt.settings).scan(p["repo"], only_files=p["files"])
+    return {"findings": dump(result.findings), "complete": result.complete, "errors": result.errors}
+
+
+# ------------------------------------------------------------------ validator-agent
+
+
+async def validate_findings(p: dict, rt: Runtime) -> dict:
+    """Merge static and LLM candidates, then confirm or reject each one."""
+    tb = await rt.toolbox()
+    merged, _ = merge_findings(
+        findings(p.get("static_findings")), findings(p.get("candidate_findings"))
+    )
+    validator = CodeValidator(tb, rt.model, rt.memory, concurrency=rt.settings.llm_concurrency)
+    v = await validator.validate(p["repo"], merged)
+    return {
+        "complete": v.complete,
+        "validated": dump(v.validated),
+        "suppressed": dump(v.suppressed),
+        "unverified": dump(v.unverified),
+        "stats": {
+            "candidates": len(merged),
+            "validated": len(v.validated),
+            "rejected": len(v.rejected),
+            "suppressed": len(v.suppressed),
+            "unverified": len(v.unverified),
+            "llm_calls": v.llm_calls,
+        },
+        "errors": v.errors,
+    }
+
+
+# ------------------------------------------------------------------ report-agent
+
+
+async def build_report(p: dict, rt: Runtime) -> dict:
+    """Build the report draft. On a rebuild (previous draft + its defects), a defect in a
+    report entry that differs from the validated finding is fixed by rebuilding; a defect
+    in an entry that matches the validated finding leaves that finding out."""
+    excluded = list(p.get("excluded") or [])
+    validated = p.get("validated") or []
+    source = {f["id"]: f for f in validated}
+    drafted = {f.get("id"): f for f in (p.get("previous_draft") or {}).get("findings", [])}
+    for d in p.get("defects") or []:
+        fid = d.get("finding_id")
+        if (
+            d.get("level") == "error"
+            and d.get("check") in EXCLUDABLE
+            and fid in source
+            and drafted.get(fid) == source[fid]
+            and fid not in {e["finding_id"] for e in excluded}
+        ):
+            excluded.append({"finding_id": fid, "reason": f"{d['check']}: {d['message']}"})
+    drop = {e["finding_id"] for e in excluded}
+    report = make_report(
+        p["repo"],
+        [f for f in findings(validated) if f.id not in drop],
+        suppressed=findings(p.get("suppressed")),
+        scan_complete=bool(p.get("scan_complete")),
+        changes=p.get("changes"),
+        fixed=findings(p.get("fixed")),
+    )
+    return {"report": report.model_dump(mode="json"), "excluded": excluded}
+
+
+# ------------------------------------------------------------------ report-validator-agent
+
+
+async def validate_report(p: dict, rt: Runtime) -> dict:
+    tb = await rt.toolbox()
+    model = rt.model if p.get("judge") else None
+    verdict = await ReportValidator(tb, model).validate(p["report"], p["repo"])
+    return {
+        "approved": verdict.approved,
+        "defects": [d.model_dump(mode="json") for d in verdict.defects],
+        "llm_calls": verdict.llm_calls,
+    }
+
+
+# ------------------------------------------------------------------ pr-gate-agent
+
+
+async def decide_pr(p: dict, rt: Runtime) -> dict:
+    result = decide(
+        findings(p.get("findings")),
+        scan_ok=bool(p.get("scan_ok")),
+        report_ok=bool(p.get("report_ok", True)),
+        error=p.get("error"),
+    )
+    return {
+        "decision": result.decision.value,
+        "reasons": result.reasons,
+        "blocking": [f.id for f in result.blocking],
+        "warnings": [f.id for f in result.warnings],
+        "counts": result.counts,
+        "check_conclusion": result.check_conclusion,
+        "review_event": result.review_event,
+        "override": None,
+    }
+
+
+async def publish_result(p: dict, rt: Runtime) -> dict:
+    """Post the decision to GitHub (check run and review) through github-mcp: Phase 10."""
+    return {"published": False, "reason": "GitHub publishing is added in Phase 10"}
+
+
+SKILLS: dict[str, dict[str, Callable[[dict, Runtime], Awaitable[dict]]]] = {
+    "scanner-agent": {"plan_scan": plan_scan, "scan_files": scan_files, "scan_diff": scan_diff},
+    "validator-agent": {"validate_findings": validate_findings},
+    "report-agent": {"build_report": build_report},
+    "report-validator-agent": {"validate_report": validate_report},
+    "pr-gate-agent": {"decide_pr": decide_pr, "publish_result": publish_result},
+}

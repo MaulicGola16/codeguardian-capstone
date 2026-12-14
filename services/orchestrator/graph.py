@@ -8,19 +8,16 @@
                otherwise -> publish
     any node: error or time budget exceeded -> fail (fails closed)
 
-Agents, MCP tools and stores are not part of the state: they are passed in through
-``Deps`` when the graph is built, and the toolbox for a run is recreated on demand, so a
-restarted process can resume a checkpointed run.
+The nodes call the agents through an ``AgentGateway``: in-process, or over A2A when
+A2A_ENABLED is set (Phase 9). Every call carries the scan id as correlation id and is
+recorded in ``trace``. The Orchestrator keeps the parts that must work when an agent is
+down: memory (runs, history), the time budget and the fail-closed decision.
 """
 
 from __future__ import annotations
 
 import time
-from collections import defaultdict
-from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field
-from pathlib import PurePosixPath
-from typing import Any
 
 from langgraph.errors import GraphBubbleUp
 from langgraph.graph import END, START, StateGraph
@@ -29,19 +26,13 @@ from langgraph.types import Send, interrupt
 from common.config import Settings, get_settings
 from common.logging import get_logger
 from common.models import Finding
-from common.report import build_report as make_report
-from services.code_validator_agent.validator import CodeValidator
+from services.agents.gateway import AgentGateway
 from services.memory.history import record_scan, start_run
-from services.memory.models import now
+from services.memory.models import RunRecord, now
 from services.memory.store import MemoryStore
 from services.orchestrator.state import ScanBranch, ScanState
 from services.orchestrator.storage import ReportStore
 from services.pr_gate_agent.policy import Decision, decide
-from services.report_validator_agent.agent import ReportValidator
-from services.scanner_agent.agent import ScannerAgent, ScanPlan, ScanResult
-from services.scanner_agent.merge import merge_findings
-from services.scanner_agent.planner import RankedFile
-from services.scanner_agent.toolbox import Toolbox
 
 log = get_logger(__name__)
 
@@ -56,63 +47,23 @@ NODES = [
     "publish",
     "fail",
 ]
-# Report defects the report builder corrects by leaving the finding out.
-EXCLUDABLE = {
-    "path_not_found",
-    "line_out_of_range",
-    "evidence_mismatch",
-    "invalid_finding",
-    "missing_fields",
-    "bad_cwe",
-    "bad_owasp",
-}
 
 
 @dataclass
 class Deps:
-    model: Any
+    agents: AgentGateway
     memory: MemoryStore
     reports: ReportStore
-    toolbox_factory: Callable[[str], Awaitable[Toolbox]]
     settings: Settings = field(default_factory=get_settings)
     judge_report: bool = False
-    publisher: Callable[[ScanState], Awaitable[None]] | None = None  # GitHub (Phase 10)
-    _toolboxes: dict[str, Toolbox] = field(default_factory=dict)
-
-    async def toolbox(self, scan_id: str) -> Toolbox:
-        if scan_id not in self._toolboxes:
-            self._toolboxes[scan_id] = await self.toolbox_factory(scan_id)
-        return self._toolboxes[scan_id]
-
-    def release(self, scan_id: str) -> None:
-        self._toolboxes.pop(scan_id, None)
 
 
 def findings(items: list[dict] | None) -> list[Finding]:
     return [Finding.model_validate(f) for f in items or []]
 
 
-def dump(items: list[Finding]) -> list[dict]:
-    return [f.model_dump(mode="json") for f in items]
-
-
 def expired(state: dict) -> bool:
     return bool(state.get("deadline")) and time.time() > state["deadline"]
-
-
-def group_files(selected: list[RankedFile], groups: int) -> list[list[RankedFile]]:
-    """Split the files chosen for review into at most `groups` groups by directory,
-    balancing the number of files (riskiest files are spread first)."""
-    if not selected:
-        return []
-    by_dir: dict[str, list[RankedFile]] = defaultdict(list)
-    for r in selected:
-        by_dir[str(PurePosixPath(r.path).parent)].append(r)
-    buckets: list[list[RankedFile]] = [[] for _ in range(min(groups, len(selected)))]
-    for _, files in sorted(by_dir.items(), key=lambda kv: -len(kv[1])):
-        for r in files:
-            min(buckets, key=len).append(r)
-    return [b for b in buckets if b]
 
 
 def corrupt_report(report: dict) -> dict:
@@ -135,7 +86,7 @@ def guarded(name: str, fn):
         except GraphBubbleUp:
             raise  # interrupts (human review) are control flow, not failures
         except Exception as exc:  # noqa: BLE001 - every failure must end in 'fail'
-            log.exception("node failed", extra={"node": name})
+            log.warning("node failed", extra={"node": name, "error": str(exc)[:300]})
             return {"failed": True, "errors": [f"{name}: {type(exc).__name__}: {str(exc)[:300]}"]}
 
     node.__name__ = name
@@ -145,164 +96,161 @@ def guarded(name: str, fn):
 def build_graph(deps: Deps, checkpointer=None):
     s = deps.settings
 
+    async def call(state: dict, agent: str, skill: str, payload: dict) -> tuple[dict, dict]:
+        result, hop = await deps.agents.call(agent, skill, payload, state["scan_id"])
+        return result, {**hop.as_dict(), "via": deps.agents.mode, "at": now()}
+
     async def prepare_repo(state: ScanState) -> dict:
-        tb = await deps.toolbox(state["scan_id"])
-        src = state.get("source") or {}
-        if src.get("local"):
-            info = await tb.import_local_repo(src["local"], state["repo"])
-        else:
-            info = await tb.clone_repo(src["url"], src.get("ref"), state["repo"])
-        repo = info["repo_id"]
-        start_run(deps.memory, repo, state["scan_id"])
-        plan = await ScannerAgent(tb, deps.model, s).plan(repo, only_files=state.get("files"))
-        groups = group_files(plan.selected, s.scan_groups)
+        plan, hop = await call(
+            state,
+            "scanner-agent",
+            "plan_scan",
+            {
+                "repo": state["repo"],
+                "source": state.get("source"),
+                "files": state.get("files"),
+                "groups": s.scan_groups,
+            },
+        )
+        start_run(deps.memory, plan["repo"], state["scan_id"])
         return {
-            "repo": repo,
+            "repo": plan["repo"],
             "status": "running",
-            "file_inventory": [r["path"] for r in plan.result.ranked],
-            "static_findings": dump(plan.static),
-            "scan_plan": plan.result.model_dump(mode="json"),
-            "file_groups": [
-                [
-                    {"path": r.path, "language": r.language, "score": r.score, "reasons": r.reasons}
-                    for r in g
-                ]
-                for g in groups
-            ],
-            "plan_complete": plan.result.complete,
-            "errors": plan.result.errors,
+            "file_inventory": [r["path"] for r in plan["scan_plan"].get("ranked", [])],
+            "static_findings": plan["static_findings"],
+            "scan_plan": plan["scan_plan"],
+            "file_groups": plan["file_groups"],
+            "plan_complete": plan["plan_complete"],
+            "errors": plan["errors"],
+            "trace": [hop],
         }
 
     async def scan(branch: ScanBranch) -> dict:
+        paths = [g["path"] for g in branch["group"]]
         if expired(branch):
-            paths = [g["path"] for g in branch["group"]]
             return {
                 "group_reports": [
                     {"files": paths, "complete": False, "errors": ["time budget exceeded"]}
                 ]
             }
-        tb = await deps.toolbox(branch["scan_id"])
-        agent = ScannerAgent(tb, deps.model, s)
-        partial = ScanResult(repo=branch["repo"], complete=True, findings=[], limits=agent.limits)
-        targets = [
-            RankedFile(g["path"], g["language"], g["score"], g["reasons"]) for g in branch["group"]
-        ]
-        analyses = await agent.review(
-            branch["repo"], targets, findings(branch["static_findings"]), partial
-        )
-        return {
-            "candidate_findings": [f.model_dump(mode="json") for a in analyses for f in a.findings],
-            "group_reports": [
+        try:
+            result, hop = await call(
+                branch,
+                "scanner-agent",
+                "scan_files",
                 {
-                    "files": [t.path for t in targets],
-                    "complete": partial.complete,
-                    "analysed": partial.analysed,
-                    "rejected": [r.as_dict() for a in analyses for r in a.rejected],
-                    "errors": partial.errors,
-                }
-            ],
+                    "repo": branch["repo"],
+                    "group": branch["group"],
+                    "static_findings": branch["static_findings"],
+                },
+            )
+        except Exception as exc:  # noqa: BLE001 - a lost branch makes the scan incomplete
+            return {
+                "group_reports": [
+                    {"files": paths, "complete": False, "errors": [f"scan branch: {exc}"[:400]]}
+                ],
+                "errors": [f"scan: {exc}"[:400]],
+            }
+        return {
+            "candidate_findings": result["candidate_findings"],
+            "group_reports": [result["group_report"]],
+            "trace": [hop],
         }
 
     async def validate_findings(state: ScanState) -> dict:
-        tb = await deps.toolbox(state["scan_id"])
-        static = findings(state.get("static_findings"))
-        merged, _ = merge_findings(static, findings(state.get("candidate_findings")))
         groups_ok = all(g["complete"] for g in state.get("group_reports", []))
         scan_ok = bool(state.get("plan_complete")) and groups_ok
-        validation = await CodeValidator(
-            tb, deps.model, deps.memory, concurrency=s.llm_concurrency
-        ).validate(state["repo"], merged)
-        complete = scan_ok and validation.complete
+        v, hop = await call(
+            state,
+            "validator-agent",
+            "validate_findings",
+            {
+                "repo": state["repo"],
+                "static_findings": state.get("static_findings", []),
+                "candidate_findings": state.get("candidate_findings", []),
+            },
+        )
+        complete = scan_ok and v["complete"]
         changes = record_scan(
             deps.memory,
             state["repo"],
             state["scan_id"],
-            validation.validated,
-            suppressed=validation.suppressed,
+            findings(v["validated"]),
+            suppressed=findings(v["suppressed"]),
             complete=complete,
             scanned_files=set(state["files"]) if state.get("files") is not None else None,
         )
         group_errors = [e for g in state.get("group_reports", []) for e in g.get("errors", [])]
         return {
             "scan_complete": complete,
-            "validated_findings": dump(validation.validated),
-            "suppressed_findings": dump(validation.suppressed),
-            "validation": {
-                "candidates": len(merged),
-                "validated": len(validation.validated),
-                "rejected": len(validation.rejected),
-                "suppressed": len(validation.suppressed),
-                "unverified": len(validation.unverified),
-                "llm_calls": validation.llm_calls,
-            },
-            "changes": {k: v.value for k, v in changes.tags.items()},
-            "fixed_findings": dump([r.finding for r in changes.fixed]),
-            "errors": group_errors + validation.errors,
+            "validated_findings": v["validated"],
+            "suppressed_findings": v["suppressed"],
+            "validation": v["stats"],
+            "changes": {k: t.value for k, t in changes.tags.items()},
+            "fixed_findings": [r.finding.model_dump(mode="json") for r in changes.fixed],
+            "errors": group_errors + v["errors"],
+            "trace": [hop],
         }
 
     async def build_report(state: ScanState) -> dict:
-        retry = state.get("retry_count", 0)
-        excluded = list(state.get("excluded_findings", []))
-        validated = findings(state.get("validated_findings"))
-        if state.get("report_status") == "rejected":
-            retry += 1
-            # A defect in a report entry that differs from the validated finding was made
-            # while building the report: rebuilding fixes it. A defect in an entry that
-            # matches the validated finding is in the finding itself: leave it out.
-            source = {f["id"]: f for f in state.get("validated_findings", [])}
-            drafted = {f.get("id"): f for f in state.get("report_draft", {}).get("findings", [])}
-            for d in state.get("report_defects", []):
-                fid = d.get("finding_id")
-                if (
-                    d.get("level") == "error"
-                    and d.get("check") in EXCLUDABLE
-                    and fid
-                    and fid in source
-                    and drafted.get(fid) == source[fid]
-                ):
-                    excluded.append({"finding_id": fid, "reason": f"{d['check']}: {d['message']}"})
-        drop = {e["finding_id"] for e in excluded}
-        report = make_report(
-            state["repo"],
-            [f for f in validated if f.id not in drop],
-            suppressed=findings(state.get("suppressed_findings")),
-            scan_complete=bool(state.get("scan_complete")),
-            changes=state.get("changes"),
-            fixed=findings(state.get("fixed_findings")),
-        ).model_dump(mode="json")
+        rebuild = state.get("report_status") == "rejected"
+        retry = state.get("retry_count", 0) + (1 if rebuild else 0)
+        result, hop = await call(
+            state,
+            "report-agent",
+            "build_report",
+            {
+                "repo": state["repo"],
+                "validated": state.get("validated_findings", []),
+                "suppressed": state.get("suppressed_findings", []),
+                "changes": state.get("changes", {}),
+                "fixed": state.get("fixed_findings", []),
+                "scan_complete": bool(state.get("scan_complete")),
+                "excluded": state.get("excluded_findings", []),
+                "previous_draft": state.get("report_draft") if rebuild else None,
+                "defects": state.get("report_defects", []) if rebuild else [],
+            },
+        )
+        report = result["report"]
         fault = state.get("fault")
         if fault == "corrupt_report" or (fault == "corrupt_report_once" and retry == 0):
             report = corrupt_report(report)
-        return {"report_draft": report, "retry_count": retry, "excluded_findings": excluded}
+        return {
+            "report_draft": report,
+            "retry_count": retry,
+            "excluded_findings": result["excluded"],
+            "trace": [hop],
+        }
 
     async def validate_report(state: ScanState) -> dict:
-        tb = await deps.toolbox(state["scan_id"])
-        verdict = await ReportValidator(tb, deps.model if deps.judge_report else None).validate(
-            state["report_draft"], state["repo"]
+        verdict, hop = await call(
+            state,
+            "report-validator-agent",
+            "validate_report",
+            {
+                "report": state["report_draft"],
+                "repo": state["repo"],
+                "judge": deps.judge_report,
+            },
         )
         return {
-            "report_status": "approved" if verdict.approved else "rejected",
-            "report_defects": [d.model_dump(mode="json") for d in verdict.defects],
+            "report_status": "approved" if verdict["approved"] else "rejected",
+            "report_defects": verdict["defects"],
+            "trace": [hop],
         }
 
     async def decide_pr(state: ScanState) -> dict:
-        result = decide(
-            findings(state.get("validated_findings")),
-            scan_ok=bool(state.get("scan_complete")),
-            report_ok=True,
+        decision, hop = await call(
+            state,
+            "pr-gate-agent",
+            "decide_pr",
+            {
+                "findings": state.get("validated_findings", []),
+                "scan_ok": bool(state.get("scan_complete")),
+                "report_ok": True,
+            },
         )
-        return {
-            "decision": {
-                "decision": result.decision.value,
-                "reasons": result.reasons,
-                "blocking": [f.id for f in result.blocking],
-                "warnings": [f.id for f in result.warnings],
-                "counts": result.counts,
-                "check_conclusion": result.check_conclusion,
-                "review_event": result.review_event,
-                "override": None,
-            }
-        }
+        return {"decision": decision, "trace": [hop]}
 
     async def human_review(state: ScanState) -> dict:
         # Pause here until a reviewer answers (resumed with Command(resume=decision)).
@@ -333,16 +281,24 @@ def build_graph(deps: Deps, checkpointer=None):
         if state.get("decision"):
             report["decision"] = state["decision"]
         report["scan_id"] = state["scan_id"]
+        report["trace"] = state.get("trace", [])
         uri = deps.reports.save(state["scan_id"], report)
-        if deps.publisher:
-            await deps.publisher(state)
+        hops = []
+        if state.get("mode") == "pr":
+            _, hop = await call(
+                state,
+                "pr-gate-agent",
+                "publish_result",
+                {"pr": state.get("pr"), "decision": state.get("decision"), "report_uri": uri},
+            )
+            hops.append(hop)
         _save_run(state, complete=bool(state.get("scan_complete")), report=report)
-        deps.release(state["scan_id"])
-        return {"report_uri": uri, "status": "completed"}
+        return {"report_uri": uri, "status": "completed", "trace": hops}
 
     async def fail(state: ScanState) -> dict:
         update: dict = {"status": "failed", "failed": True}
         if state.get("mode") == "pr":
+            # decided here, not by pr-gate-agent: the failure may be that agent being down
             result = decide(
                 [],
                 scan_ok=False,
@@ -355,20 +311,15 @@ def build_graph(deps: Deps, checkpointer=None):
                 "review_event": result.review_event,
                 "override": None,
             }
-            if deps.publisher:
-                await deps.publisher({**state, **update})
         if state.get("report_status") == "rejected":
             update["errors"] = [f"report rejected after {state.get('retry_count', 0)} rebuild(s)"]
         try:
             _save_run({**state, **update}, complete=False, report=None)
         except Exception:  # noqa: BLE001 - memory outage must not mask the failure
             log.exception("could not record failed run")
-        deps.release(state["scan_id"])
         return update
 
     def _save_run(state: dict, *, complete: bool, report: dict | None) -> None:
-        from services.memory.models import RunRecord
-
         v = state.get("validation") or {}
         summary = (report or {}).get("summary") or {}
         deps.memory.save_run(
@@ -470,4 +421,4 @@ def build_graph(deps: Deps, checkpointer=None):
     return g.compile(checkpointer=checkpointer)
 
 
-__all__ = ["Deps", "NODES", "ScanPlan", "build_graph", "group_files"]
+__all__ = ["NODES", "Deps", "build_graph", "corrupt_report"]

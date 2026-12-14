@@ -75,6 +75,9 @@ class JsonFormatter(logging.Formatter):
         return json.dumps(payload, default=str)
 
 
+NOISY_LOGGERS = ("azure", "httpx", "httpcore", "openai", "mcp.client")
+
+
 def configure_logging(level: str = "INFO") -> None:
     """Send JSON lines to stdout, which Container Apps forwards to Log Analytics."""
     handler = logging.StreamHandler(sys.stdout)
@@ -82,6 +85,9 @@ def configure_logging(level: str = "INFO") -> None:
     root = logging.getLogger()
     root.handlers[:] = [handler]
     root.setLevel(level.upper())
+    # SDK request logs are noise at INFO (and can include request details).
+    for noisy in NOISY_LOGGERS:
+        logging.getLogger(noisy).setLevel(logging.WARNING)
 
 
 def get_logger(name: str) -> logging.Logger:

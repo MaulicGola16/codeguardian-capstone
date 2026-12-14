@@ -52,6 +52,11 @@ class Settings(BaseSettings):
     github_mcp_url: str | None = None
 
     # A2A agents
+    # Set A2A_ENABLED=true to make the Orchestrator call agents over A2A instead of in-process.
+    a2a_enabled: bool = False
+    a2a_shared_secret: SecretStr | None = None  # signs agent-to-agent tokens (Key Vault)
+    a2a_timeout_seconds: int = Field(default=180, ge=5)  # per call; scanning gets 3x
+    a2a_retries: int = Field(default=1, ge=0)
     scanner_a2a_url: str | None = None
     validator_a2a_url: str | None = None
     report_a2a_url: str | None = None

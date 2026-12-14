@@ -28,6 +28,9 @@ uvicorn>=0.30
 langgraph>=0.2
 langgraph-checkpoint-sqlite>=2.0
 
+# Phase 9: A2A agent services (containers pin exact versions in services/requirements.txt)
+a2a-sdk[http-server]>=1.4,<2
+
 # Later phases (installed when that phase starts)
 # azure-storage-blob>=12.22 # reports
 # azure-keyvault-secrets>=4.8

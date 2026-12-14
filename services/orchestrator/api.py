@@ -82,21 +82,12 @@ def create_app(orchestrator: Orchestrator | None = None, token: str | None = Non
             return
         configure_logging()
         s = get_settings()
-        from services.scanner_agent.llm import chat_model
-        from services.scanner_agent.toolbox import Budget, McpToolbox
-
-        async def toolbox_factory(scan_id: str):
-            return await McpToolbox.connect(
-                s.repo_mcp_url or "http://localhost:8101/mcp",
-                s.analysis_mcp_url or "http://localhost:8102/mcp",
-                Budget(max_tool_calls=s.max_tool_calls * 2, seconds=s.scan_timeout_seconds),
-            )
+        from services.agents.gateway import gateway_from_settings
 
         deps = Deps(
-            model=chat_model(s),
+            agents=gateway_from_settings(s),
             memory=memory_from_settings(s),
             reports=LocalReportStore(s.report_dir),
-            toolbox_factory=toolbox_factory,
             settings=s,
         )
         async with async_sqlite_checkpointer(s.checkpoint_path) as saver:

@@ -1,0 +1,873 @@
+{
+ "scan_id": "scan-5c440775a35f",
+ "trace": [
+  {
+   "agent": "scanner-agent",
+   "skill": "plan_scan",
+   "task_id": "a4c8cf6b-23ac-4df6-ae95-ac7773b4d4db",
+   "status": "completed",
+   "ms": 13941,
+   "attempts": 1,
+   "via": "a2a",
+   "at": "2026-12-14T11:24:34+00:00"
+  },
+  {
+   "agent": "scanner-agent",
+   "skill": "scan_files",
+   "task_id": "1506a9a8-a5fc-4bf7-8cf3-90114b1c8143",
+   "status": "completed",
+   "ms": 20937,
+   "attempts": 1,
+   "via": "a2a",
+   "at": "2026-12-14T11:24:55+00:00"
+  },
+  {
+   "agent": "scanner-agent",
+   "skill": "scan_files",
+   "task_id": "07d26d57-8273-4985-9cc5-d43f2580fed0",
+   "status": "completed",
+   "ms": 25061,
+   "attempts": 1,
+   "via": "a2a",
+   "at": "2026-12-14T11:24:59+00:00"
+  },
+  {
+   "agent": "scanner-agent",
+   "skill": "scan_files",
+   "task_id": "47943380-7909-4999-a90c-2339afd24d53",
+   "status": "completed",
+   "ms": 23274,
+   "attempts": 1,
+   "via": "a2a",
+   "at": "2026-12-14T11:24:57+00:00"
+  },
+  {
+   "agent": "validator-agent",
+   "skill": "validate_findings",
+   "task_id": "34bb2e21-9527-4ed2-814c-ea29fde779e5",
+   "status": "completed",
+   "ms": 20796,
+   "attempts": 1,
+   "via": "a2a",
+   "at": "2026-12-14T11:25:20+00:00"
+  },
+  {
+   "agent": "report-agent",
+   "skill": "build_report",
+   "task_id": "4a1b0fc3-617e-4ddf-a060-2842383936c6",
+   "status": "completed",
+   "ms": 58,
+   "attempts": 1,
+   "via": "a2a",
+   "at": "2026-12-14T11:25:26+00:00"
+  },
+  {
+   "agent": "report-validator-agent",
+   "skill": "validate_report",
+   "task_id": "c0e8eecd-6e78-452f-9d16-fa6951287c71",
+   "status": "completed",
+   "ms": 2792,
+   "attempts": 1,
+   "via": "a2a",
+   "at": "2026-12-14T11:25:29+00:00"
+  }
+ ],
+ "logs": [
+  {
+   "ts": "2026-12-14T11:24:20.609000+00:00",
+   "level": "INFO",
+   "logger": "a2a.client.card_resolver",
+   "message": "Successfully fetched agent card data from http://scanner-agent:8000/.well-known/agent-card.json: {'name': 'scanner-agent', 'description': 'Finds vulnerabilities, bugs, code smells and errors by combining static analysis (analysis-mcp) with LLM review of the riskiest files (repo-mcp, RAG).', 'supportedInterfaces': [{'url': 'http://scanner-agent:8000/', 'protocolBinding': 'JSONRPC', 'protocolVersion': '1.0'}], 'provider': {'url': 'https://github.com/', 'organization': 'CodeGuardian AI'}, 'version': '1.0.0', 'capabilities': {'streaming': False, 'pushNotifications': False}, 'securitySchemes': {'internalBearer': {'httpAuthSecurityScheme': {'description': 'Issued by the Orchestrator for this agent; see common/a2a_auth.py', 'scheme': 'bearer', 'bearerFormat': 'CodeGuardian signed internal token (HMAC-SHA256)'}}}, 'securityRequirements': [{'schemes': {'internalBearer': {}}}], 'defaultInputModes': ['application/json'], 'defaultOutputModes': ['application/json'], 'skills': [{'id': 'plan_scan', 'name': 'Plan scan', 'description': 'Import or clone the repository, inventory it, run static analysis and rank files; returns static findings and file groups for review.', 'tags': ['scan', 'static-analysis'], 'inputModes': ['application/json'], 'outputModes': ['application/json']}, {'id': 'scan_files', 'name': 'Scan files', 'description': 'LLM review of one group of files; returns candidate findings.', 'tags': ['scan', 'llm'], 'inputModes': ['application/json'], 'outputModes': ['application/json']}, {'id': 'scan_diff', 'name': 'Scan diff', 'description': 'Scan only the changed files of a pull request end to end.', 'tags': ['scan', 'pull-request'], 'inputModes': ['application/json'], 'outputModes': ['application/json']}]}",
+   "scan_id": "scan-5c440775a35f"
+  },
+  {
+   "ts": "2026-12-14T11:24:34.347799+00:00",
+   "level": "INFO",
+   "logger": "services.agents.gateway",
+   "message": "a2a call",
+   "scan_id": "scan-5c440775a35f",
+   "agent": "scanner-agent",
+   "skill": "plan_scan",
+   "task_id": "a4c8cf6b-23ac-4df6-ae95-ac7773b4d4db",
+   "ms": 13941,
+   "attempts": 1
+  },
+  {
+   "ts": "2026-12-14T11:24:55.639129+00:00",
+   "level": "INFO",
+   "logger": "services.agents.gateway",
+   "message": "a2a call",
+   "scan_id": "scan-5c440775a35f",
+   "agent": "scanner-agent",
+   "skill": "scan_files",
+   "task_id": "1506a9a8-a5fc-4bf7-8cf3-90114b1c8143",
+   "ms": 20937,
+   "attempts": 1
+  },
+  {
+   "ts": "2026-12-14T11:24:57.977977+00:00",
+   "level": "INFO",
+   "logger": "services.agents.gateway",
+   "message": "a2a call",
+   "scan_id": "scan-5c440775a35f",
+   "agent": "scanner-agent",
+   "skill": "scan_files",
+   "task_id": "47943380-7909-4999-a90c-2339afd24d53",
+   "ms": 23274,
+   "attempts": 1
+  },
+  {
+   "ts": "2026-12-14T11:24:59.764042+00:00",
+   "level": "INFO",
+   "logger": "services.agents.gateway",
+   "message": "a2a call",
+   "scan_id": "scan-5c440775a35f",
+   "agent": "scanner-agent",
+   "skill": "scan_files",
+   "task_id": "07d26d57-8273-4985-9cc5-d43f2580fed0",
+   "ms": 25061,
+   "attempts": 1
+  },
+  {
+   "ts": "2026-12-14T11:24:59.789259+00:00",
+   "level": "INFO",
+   "logger": "a2a.client.card_resolver",
+   "message": "Successfully fetched agent card data from http://validator-agent:8000/.well-known/agent-card.json: {'name': 'validator-agent', 'description': 'Confirms or rejects candidate findings by re-reading the code, checking developer feedback and judging reachability; sets final severity and confidence.', 'supportedInterfaces': [{'url': 'http://validator-agent:8000/', 'protocolBinding': 'JSONRPC', 'protocolVersion': '1.0'}], 'provider': {'url': 'https://github.com/', 'organization': 'CodeGuardian AI'}, 'version': '1.0.0', 'capabilities': {'streaming': False, 'pushNotifications': False}, 'securitySchemes': {'internalBearer': {'httpAuthSecurityScheme': {'description': 'Issued by the Orchestrator for this agent; see common/a2a_auth.py', 'scheme': 'bearer', 'bearerFormat': 'CodeGuardian signed internal token (HMAC-SHA256)'}}}, 'securityRequirements': [{'schemes': {'internalBearer': {}}}], 'defaultInputModes': ['application/json'], 'defaultOutputModes': ['application/json'], 'skills': [{'id': 'validate_findings', 'name': 'Validate findings', 'description': 'Merge and validate candidate findings.', 'tags': ['validation'], 'inputModes': ['application/json'], 'outputModes': ['application/json']}]}",
+   "scan_id": "scan-5c440775a35f"
+  },
+  {
+   "ts": "2026-12-14T11:25:20.562238+00:00",
+   "level": "INFO",
+   "logger": "services.agents.gateway",
+   "message": "a2a call",
+   "scan_id": "scan-5c440775a35f",
+   "agent": "validator-agent",
+   "skill": "validate_findings",
+   "task_id": "34bb2e21-9527-4ed2-814c-ea29fde779e5",
+   "ms": 20796,
+   "attempts": 1
+  },
+  {
+   "ts": "2026-12-14T11:25:26.894888+00:00",
+   "level": "INFO",
+   "logger": "a2a.client.card_resolver",
+   "message": "Successfully fetched agent card data from http://report-agent:8000/.well-known/agent-card.json: {'name': 'report-agent', 'description': 'Builds the report draft from validated findings, with change tags since the last scan, fixed findings and a suppressed appendix.', 'supportedInterfaces': [{'url': 'http://report-agent:8000/', 'protocolBinding': 'JSONRPC', 'protocolVersion': '1.0'}], 'provider': {'url': 'https://github.com/', 'organization': 'CodeGuardian AI'}, 'version': '1.0.0', 'capabilities': {'streaming': False, 'pushNotifications': False}, 'securitySchemes': {'internalBearer': {'httpAuthSecurityScheme': {'description': 'Issued by the Orchestrator for this agent; see common/a2a_auth.py', 'scheme': 'bearer', 'bearerFormat': 'CodeGuardian signed internal token (HMAC-SHA256)'}}}, 'securityRequirements': [{'schemes': {'internalBearer': {}}}], 'defaultInputModes': ['application/json'], 'defaultOutputModes': ['application/json'], 'skills': [{'id': 'build_report', 'name': 'Build report', 'description': 'Build (or rebuild after defects) the JSON report draft.', 'tags': ['report'], 'inputModes': ['application/json'], 'outputModes': ['application/json']}]}",
+   "scan_id": "scan-5c440775a35f"
+  },
+  {
+   "ts": "2026-12-14T11:25:26.925684+00:00",
+   "level": "INFO",
+   "logger": "services.agents.gateway",
+   "message": "a2a call",
+   "scan_id": "scan-5c440775a35f",
+   "agent": "report-agent",
+   "skill": "build_report",
+   "task_id": "4a1b0fc3-617e-4ddf-a060-2842383936c6",
+   "ms": 58,
+   "attempts": 1
+  },
+  {
+   "ts": "2026-12-14T11:25:26.961513+00:00",
+   "level": "INFO",
+   "logger": "a2a.client.card_resolver",
+   "message": "Successfully fetched agent card data from http://report-validator-agent:8000/.well-known/agent-card.json: {'name': 'report-validator-agent', 'description': 'Independently checks a report: evidence, paths and line ranges exist, counts match, no duplicates, well-formed ids; optional LLM judgement of the text.', 'supportedInterfaces': [{'url': 'http://report-validator-agent:8000/', 'protocolBinding': 'JSONRPC', 'protocolVersion': '1.0'}], 'provider': {'url': 'https://github.com/', 'organization': 'CodeGuardian AI'}, 'version': '1.0.0', 'capabilities': {'streaming': False, 'pushNotifications': False}, 'securitySchemes': {'internalBearer': {'httpAuthSecurityScheme': {'description': 'Issued by the Orchestrator for this agent; see common/a2a_auth.py', 'scheme': 'bearer', 'bearerFormat': 'CodeGuardian signed internal token (HMAC-SHA256)'}}}, 'securityRequirements': [{'schemes': {'internalBearer': {}}}], 'defaultInputModes': ['application/json'], 'defaultOutputModes': ['application/json'], 'skills': [{'id': 'validate_report', 'name': 'Validate report', 'description': 'Approve the report or return the defects to correct.', 'tags': ['report', 'validation'], 'inputModes': ['application/json'], 'outputModes': ['application/json']}]}",
+   "scan_id": "scan-5c440775a35f"
+  },
+  {
+   "ts": "2026-12-14T11:25:29.720976+00:00",
+   "level": "INFO",
+   "logger": "services.agents.gateway",
+   "message": "a2a call",
+   "scan_id": "scan-5c440775a35f",
+   "agent": "report-validator-agent",
+   "skill": "validate_report",
+   "task_id": "c0e8eecd-6e78-452f-9d16-fa6951287c71",
+   "ms": 2792,
+   "attempts": 1
+  },
+  {
+   "ts": "2026-12-14T11:25:26.906615+00:00",
+   "level": "INFO",
+   "logger": "services.agents.server",
+   "message": "a2a task received",
+   "scan_id": "scan-5c440775a35f",
+   "agent": "report-agent",
+   "skill": "build_report",
+   "task_id": "4a1b0fc3-617e-4ddf-a060-2842383936c6",
+   "hop": "in"
+  },
+  {
+   "ts": "2026-12-14T11:25:26.909439+00:00",
+   "level": "INFO",
+   "logger": "services.agents.server",
+   "message": "a2a task completed",
+   "scan_id": "scan-5c440775a35f",
+   "agent": "report-agent",
+   "skill": "build_report",
+   "task_id": "4a1b0fc3-617e-4ddf-a060-2842383936c6",
+   "hop": "out",
+   "ms": 3
+  },
+  {
+   "ts": "2026-12-14T11:24:20.617991+00:00",
+   "level": "INFO",
+   "logger": "services.agents.server",
+   "message": "a2a task received",
+   "scan_id": "scan-5c440775a35f",
+   "agent": "scanner-agent",
+   "skill": "plan_scan",
+   "task_id": "a4c8cf6b-23ac-4df6-ae95-ac7773b4d4db",
+   "hop": "in"
+  },
+  {
+   "ts": "2026-12-14T11:24:34.312537+00:00",
+   "level": "INFO",
+   "logger": "services.agents.server",
+   "message": "a2a task completed",
+   "scan_id": "scan-5c440775a35f",
+   "agent": "scanner-agent",
+   "skill": "plan_scan",
+   "task_id": "a4c8cf6b-23ac-4df6-ae95-ac7773b4d4db",
+   "hop": "out",
+   "ms": 13695
+  },
+  {
+   "ts": "2026-12-14T11:24:34.711600+00:00",
+   "level": "INFO",
+   "logger": "services.agents.server",
+   "message": "a2a task received",
+   "scan_id": "scan-5c440775a35f",
+   "agent": "scanner-agent",
+   "skill": "scan_files",
+   "task_id": "1506a9a8-a5fc-4bf7-8cf3-90114b1c8143",
+   "hop": "in"
+  },
+  {
+   "ts": "2026-12-14T11:24:34.759702+00:00",
+   "level": "INFO",
+   "logger": "services.agents.server",
+   "message": "a2a task received",
+   "scan_id": "scan-5c440775a35f",
+   "agent": "scanner-agent",
+   "skill": "scan_files",
+   "task_id": "07d26d57-8273-4985-9cc5-d43f2580fed0",
+   "hop": "in"
+  },
+  {
+   "ts": "2026-12-14T11:24:34.760666+00:00",
+   "level": "INFO",
+   "logger": "services.agents.server",
+   "message": "a2a task received",
+   "scan_id": "scan-5c440775a35f",
+   "agent": "scanner-agent",
+   "skill": "scan_files",
+   "task_id": "47943380-7909-4999-a90c-2339afd24d53",
+   "hop": "in"
+  },
+  {
+   "ts": "2026-12-14T11:24:38.899264+00:00",
+   "level": "INFO",
+   "logger": "httpx2",
+   "message": "HTTP Request: POST https://foundry-llmd.openai.azure.com/openai/v1/chat/completions \"HTTP/1.1 200 OK\"",
+   "scan_id": "scan-5c440775a35f"
+  },
+  {
+   "ts": "2026-12-14T11:24:39.422258+00:00",
+   "level": "INFO",
+   "logger": "httpx2",
+   "message": "HTTP Request: POST https://foundry-llmd.openai.azure.com/openai/v1/chat/completions \"HTTP/1.1 200 OK\"",
+   "scan_id": "scan-5c440775a35f"
+  },
+  {
+   "ts": "2026-12-14T11:24:39.459103+00:00",
+   "level": "INFO",
+   "logger": "httpx2",
+   "message": "HTTP Request: POST https://foundry-llmd.openai.azure.com/openai/v1/chat/completions \"HTTP/1.1 200 OK\"",
+   "scan_id": "scan-5c440775a35f"
+  },
+  {
+   "ts": "2026-12-14T11:24:39.770381+00:00",
+   "level": "INFO",
+   "logger": "httpx2",
+   "message": "HTTP Request: POST https://foundry-llmd.openai.azure.com/openai/v1/chat/completions \"HTTP/1.1 200 OK\"",
+   "scan_id": "scan-5c440775a35f"
+  },
+  {
+   "ts": "2026-12-14T11:24:40.217820+00:00",
+   "level": "INFO",
+   "logger": "httpx2",
+   "message": "HTTP Request: POST https://foundry-llmd.openai.azure.com/openai/v1/chat/completions \"HTTP/1.1 200 OK\"",
+   "scan_id": "scan-5c440775a35f"
+  },
+  {
+   "ts": "2026-12-14T11:24:40.628565+00:00",
+   "level": "INFO",
+   "logger": "httpx2",
+   "message": "HTTP Request: POST https://foundry-llmd.openai.azure.com/openai/v1/chat/completions \"HTTP/1.1 200 OK\"",
+   "scan_id": "scan-5c440775a35f"
+  },
+  {
+   "ts": "2026-12-14T11:24:40.667701+00:00",
+   "level": "INFO",
+   "logger": "httpx2",
+   "message": "HTTP Request: POST https://foundry-llmd.openai.azure.com/openai/v1/embeddings \"HTTP/1.1 200 OK\"",
+   "scan_id": "scan-5c440775a35f"
+  },
+  {
+   "ts": "2026-12-14T11:24:40.738702+00:00",
+   "level": "INFO",
+   "logger": "httpx2",
+   "message": "HTTP Request: POST https://foundry-llmd.openai.azure.com/openai/v1/embeddings \"HTTP/1.1 200 OK\"",
+   "scan_id": "scan-5c440775a35f"
+  },
+  {
+   "ts": "2026-12-14T11:24:40.752556+00:00",
+   "level": "INFO",
+   "logger": "httpx2",
+   "message": "HTTP Request: POST https://foundry-llmd.openai.azure.com/openai/v1/embeddings \"HTTP/1.1 200 OK\"",
+   "scan_id": "scan-5c440775a35f"
+  },
+  {
+   "ts": "2026-12-14T11:24:41.206486+00:00",
+   "level": "INFO",
+   "logger": "httpx2",
+   "message": "HTTP Request: POST https://foundry-llmd.openai.azure.com/openai/v1/embeddings \"HTTP/1.1 200 OK\"",
+   "scan_id": "scan-5c440775a35f"
+  },
+  {
+   "ts": "2026-12-14T11:24:41.494283+00:00",
+   "level": "INFO",
+   "logger": "httpx2",
+   "message": "HTTP Request: POST https://foundry-llmd.openai.azure.com/openai/v1/embeddings \"HTTP/1.1 200 OK\"",
+   "scan_id": "scan-5c440775a35f"
+  },
+  {
+   "ts": "2026-12-14T11:24:41.918863+00:00",
+   "level": "INFO",
+   "logger": "httpx2",
+   "message": "HTTP Request: POST https://foundry-llmd.openai.azure.com/openai/v1/embeddings \"HTTP/1.1 200 OK\"",
+   "scan_id": "scan-5c440775a35f"
+  },
+  {
+   "ts": "2026-12-14T11:24:42.759272+00:00",
+   "level": "INFO",
+   "logger": "httpx2",
+   "message": "HTTP Request: POST https://foundry-llmd.openai.azure.com/openai/v1/embeddings \"HTTP/1.1 200 OK\"",
+   "scan_id": "scan-5c440775a35f"
+  },
+  {
+   "ts": "2026-12-14T11:24:42.778112+00:00",
+   "level": "INFO",
+   "logger": "httpx2",
+   "message": "HTTP Request: POST https://foundry-llmd.openai.azure.com/openai/v1/embeddings \"HTTP/1.1 200 OK\"",
+   "scan_id": "scan-5c440775a35f"
+  },
+  {
+   "ts": "2026-12-14T11:24:43.038867+00:00",
+   "level": "INFO",
+   "logger": "httpx2",
+   "message": "HTTP Request: POST https://foundry-llmd.openai.azure.com/openai/v1/embeddings \"HTTP/1.1 200 OK\"",
+   "scan_id": "scan-5c440775a35f"
+  },
+  {
+   "ts": "2026-12-14T11:24:43.363859+00:00",
+   "level": "INFO",
+   "logger": "httpx2",
+   "message": "HTTP Request: POST https://foundry-llmd.openai.azure.com/openai/v1/embeddings \"HTTP/1.1 200 OK\"",
+   "scan_id": "scan-5c440775a35f"
+  },
+  {
+   "ts": "2026-12-14T11:24:43.418766+00:00",
+   "level": "INFO",
+   "logger": "httpx2",
+   "message": "HTTP Request: POST https://foundry-llmd.openai.azure.com/openai/v1/embeddings \"HTTP/1.1 200 OK\"",
+   "scan_id": "scan-5c440775a35f"
+  },
+  {
+   "ts": "2026-12-14T11:24:43.485221+00:00",
+   "level": "INFO",
+   "logger": "httpx2",
+   "message": "HTTP Request: POST https://foundry-llmd.openai.azure.com/openai/v1/embeddings \"HTTP/1.1 200 OK\"",
+   "scan_id": "scan-5c440775a35f"
+  },
+  {
+   "ts": "2026-12-14T11:24:43.756191+00:00",
+   "level": "INFO",
+   "logger": "httpx2",
+   "message": "HTTP Request: POST https://foundry-llmd.openai.azure.com/openai/v1/embeddings \"HTTP/1.1 200 OK\"",
+   "scan_id": "scan-5c440775a35f"
+  },
+  {
+   "ts": "2026-12-14T11:24:43.768742+00:00",
+   "level": "INFO",
+   "logger": "httpx2",
+   "message": "HTTP Request: POST https://foundry-llmd.openai.azure.com/openai/v1/embeddings \"HTTP/1.1 200 OK\"",
+   "scan_id": "scan-5c440775a35f"
+  },
+  {
+   "ts": "2026-12-14T11:24:44.114152+00:00",
+   "level": "INFO",
+   "logger": "httpx2",
+   "message": "HTTP Request: POST https://foundry-llmd.openai.azure.com/openai/v1/embeddings \"HTTP/1.1 200 OK\"",
+   "scan_id": "scan-5c440775a35f"
+  },
+  {
+   "ts": "2026-12-14T11:24:44.153263+00:00",
+   "level": "INFO",
+   "logger": "httpx2",
+   "message": "HTTP Request: POST https://foundry-llmd.openai.azure.com/openai/v1/embeddings \"HTTP/1.1 200 OK\"",
+   "scan_id": "scan-5c440775a35f"
+  },
+  {
+   "ts": "2026-12-14T11:24:44.441593+00:00",
+   "level": "INFO",
+   "logger": "httpx2",
+   "message": "HTTP Request: POST https://foundry-llmd.openai.azure.com/openai/v1/embeddings \"HTTP/1.1 200 OK\"",
+   "scan_id": "scan-5c440775a35f"
+  },
+  {
+   "ts": "2026-12-14T11:24:44.888832+00:00",
+   "level": "INFO",
+   "logger": "httpx2",
+   "message": "HTTP Request: POST https://foundry-llmd.openai.azure.com/openai/v1/embeddings \"HTTP/1.1 200 OK\"",
+   "scan_id": "scan-5c440775a35f"
+  },
+  {
+   "ts": "2026-12-14T11:24:44.903254+00:00",
+   "level": "INFO",
+   "logger": "httpx2",
+   "message": "HTTP Request: POST https://foundry-llmd.openai.azure.com/openai/v1/embeddings \"HTTP/1.1 200 OK\"",
+   "scan_id": "scan-5c440775a35f"
+  },
+  {
+   "ts": "2026-12-14T11:24:45.135415+00:00",
+   "level": "INFO",
+   "logger": "httpx2",
+   "message": "HTTP Request: POST https://foundry-llmd.openai.azure.com/openai/v1/embeddings \"HTTP/1.1 200 OK\"",
+   "scan_id": "scan-5c440775a35f"
+  },
+  {
+   "ts": "2026-12-14T11:24:45.291911+00:00",
+   "level": "INFO",
+   "logger": "httpx2",
+   "message": "HTTP Request: POST https://foundry-llmd.openai.azure.com/openai/v1/chat/completions \"HTTP/1.1 200 OK\"",
+   "scan_id": "scan-5c440775a35f"
+  },
+  {
+   "ts": "2026-12-14T11:24:45.387957+00:00",
+   "level": "INFO",
+   "logger": "httpx2",
+   "message": "HTTP Request: POST https://foundry-llmd.openai.azure.com/openai/v1/chat/completions \"HTTP/1.1 200 OK\"",
+   "scan_id": "scan-5c440775a35f"
+  },
+  {
+   "ts": "2026-12-14T11:24:45.611239+00:00",
+   "level": "INFO",
+   "logger": "httpx2",
+   "message": "HTTP Request: POST https://foundry-llmd.openai.azure.com/openai/v1/embeddings \"HTTP/1.1 200 OK\"",
+   "scan_id": "scan-5c440775a35f"
+  },
+  {
+   "ts": "2026-12-14T11:24:45.636973+00:00",
+   "level": "INFO",
+   "logger": "httpx2",
+   "message": "HTTP Request: POST https://foundry-llmd.openai.azure.com/openai/v1/embeddings \"HTTP/1.1 200 OK\"",
+   "scan_id": "scan-5c440775a35f"
+  },
+  {
+   "ts": "2026-12-14T11:24:45.836543+00:00",
+   "level": "INFO",
+   "logger": "httpx2",
+   "message": "HTTP Request: POST https://foundry-llmd.openai.azure.com/openai/v1/embeddings \"HTTP/1.1 200 OK\"",
+   "scan_id": "scan-5c440775a35f"
+  },
+  {
+   "ts": "2026-12-14T11:24:46.397538+00:00",
+   "level": "INFO",
+   "logger": "httpx2",
+   "message": "HTTP Request: POST https://foundry-llmd.openai.azure.com/openai/v1/embeddings \"HTTP/1.1 200 OK\"",
+   "scan_id": "scan-5c440775a35f"
+  },
+  {
+   "ts": "2026-12-14T11:24:46.516935+00:00",
+   "level": "INFO",
+   "logger": "httpx2",
+   "message": "HTTP Request: POST https://foundry-llmd.openai.azure.com/openai/v1/chat/completions \"HTTP/1.1 200 OK\"",
+   "scan_id": "scan-5c440775a35f"
+  },
+  {
+   "ts": "2026-12-14T11:24:46.590122+00:00",
+   "level": "INFO",
+   "logger": "httpx2",
+   "message": "HTTP Request: POST https://foundry-llmd.openai.azure.com/openai/v1/embeddings \"HTTP/1.1 200 OK\"",
+   "scan_id": "scan-5c440775a35f"
+  },
+  {
+   "ts": "2026-12-14T11:24:46.826096+00:00",
+   "level": "INFO",
+   "logger": "httpx2",
+   "message": "HTTP Request: POST https://foundry-llmd.openai.azure.com/openai/v1/chat/completions \"HTTP/1.1 200 OK\"",
+   "scan_id": "scan-5c440775a35f"
+  },
+  {
+   "ts": "2026-12-14T11:24:47.096782+00:00",
+   "level": "INFO",
+   "logger": "httpx2",
+   "message": "HTTP Request: POST https://foundry-llmd.openai.azure.com/openai/v1/embeddings \"HTTP/1.1 200 OK\"",
+   "scan_id": "scan-5c440775a35f"
+  },
+  {
+   "ts": "2026-12-14T11:24:47.210862+00:00",
+   "level": "INFO",
+   "logger": "httpx2",
+   "message": "HTTP Request: POST https://foundry-llmd.openai.azure.com/openai/v1/chat/completions \"HTTP/1.1 200 OK\"",
+   "scan_id": "scan-5c440775a35f"
+  },
+  {
+   "ts": "2026-12-14T11:24:47.335069+00:00",
+   "level": "INFO",
+   "logger": "httpx2",
+   "message": "HTTP Request: POST https://foundry-llmd.openai.azure.com/openai/v1/embeddings \"HTTP/1.1 200 OK\"",
+   "scan_id": "scan-5c440775a35f"
+  },
+  {
+   "ts": "2026-12-14T11:24:47.819456+00:00",
+   "level": "INFO",
+   "logger": "httpx2",
+   "message": "HTTP Request: POST https://foundry-llmd.openai.azure.com/openai/v1/embeddings \"HTTP/1.1 200 OK\"",
+   "scan_id": "scan-5c440775a35f"
+  },
+  {
+   "ts": "2026-12-14T11:24:48.170615+00:00",
+   "level": "INFO",
+   "logger": "httpx2",
+   "message": "HTTP Request: POST https://foundry-llmd.openai.azure.com/openai/v1/chat/completions \"HTTP/1.1 200 OK\"",
+   "scan_id": "scan-5c440775a35f"
+  },
+  {
+   "ts": "2026-12-14T11:24:48.190907+00:00",
+   "level": "INFO",
+   "logger": "httpx2",
+   "message": "HTTP Request: POST https://foundry-llmd.openai.azure.com/openai/v1/embeddings \"HTTP/1.1 200 OK\"",
+   "scan_id": "scan-5c440775a35f"
+  },
+  {
+   "ts": "2026-12-14T11:24:48.557647+00:00",
+   "level": "INFO",
+   "logger": "httpx2",
+   "message": "HTTP Request: POST https://foundry-llmd.openai.azure.com/openai/v1/embeddings \"HTTP/1.1 200 OK\"",
+   "scan_id": "scan-5c440775a35f"
+  },
+  {
+   "ts": "2026-12-14T11:24:48.746087+00:00",
+   "level": "INFO",
+   "logger": "httpx2",
+   "message": "HTTP Request: POST https://foundry-llmd.openai.azure.com/openai/v1/chat/completions \"HTTP/1.1 200 OK\"",
+   "scan_id": "scan-5c440775a35f"
+  },
+  {
+   "ts": "2026-12-14T11:24:49.022001+00:00",
+   "level": "INFO",
+   "logger": "httpx2",
+   "message": "HTTP Request: POST https://foundry-llmd.openai.azure.com/openai/v1/embeddings \"HTTP/1.1 200 OK\"",
+   "scan_id": "scan-5c440775a35f"
+  },
+  {
+   "ts": "2026-12-14T11:24:49.082646+00:00",
+   "level": "INFO",
+   "logger": "httpx2",
+   "message": "HTTP Request: POST https://foundry-llmd.openai.azure.com/openai/v1/chat/completions \"HTTP/1.1 200 OK\"",
+   "scan_id": "scan-5c440775a35f"
+  },
+  {
+   "ts": "2026-12-14T11:24:49.398068+00:00",
+   "level": "INFO",
+   "logger": "httpx2",
+   "message": "HTTP Request: POST https://foundry-llmd.openai.azure.com/openai/v1/embeddings \"HTTP/1.1 200 OK\"",
+   "scan_id": "scan-5c440775a35f"
+  },
+  {
+   "ts": "2026-12-14T11:24:49.803603+00:00",
+   "level": "INFO",
+   "logger": "httpx2",
+   "message": "HTTP Request: POST https://foundry-llmd.openai.azure.com/openai/v1/embeddings \"HTTP/1.1 200 OK\"",
+   "scan_id": "scan-5c440775a35f"
+  },
+  {
+   "ts": "2026-12-14T11:24:50.128105+00:00",
+   "level": "INFO",
+   "logger": "httpx2",
+   "message": "HTTP Request: POST https://foundry-llmd.openai.azure.com/openai/v1/embeddings \"HTTP/1.1 200 OK\"",
+   "scan_id": "scan-5c440775a35f"
+  },
+  {
+   "ts": "2026-12-14T11:24:50.565490+00:00",
+   "level": "INFO",
+   "logger": "httpx2",
+   "message": "HTTP Request: POST https://foundry-llmd.openai.azure.com/openai/v1/embeddings \"HTTP/1.1 200 OK\"",
+   "scan_id": "scan-5c440775a35f"
+  },
+  {
+   "ts": "2026-12-14T11:24:50.859929+00:00",
+   "level": "INFO",
+   "logger": "httpx2",
+   "message": "HTTP Request: POST https://foundry-llmd.openai.azure.com/openai/v1/embeddings \"HTTP/1.1 200 OK\"",
+   "scan_id": "scan-5c440775a35f"
+  },
+  {
+   "ts": "2026-12-14T11:24:53.941833+00:00",
+   "level": "INFO",
+   "logger": "httpx2",
+   "message": "HTTP Request: POST https://foundry-llmd.openai.azure.com/openai/v1/chat/completions \"HTTP/1.1 200 OK\"",
+   "scan_id": "scan-5c440775a35f"
+  },
+  {
+   "ts": "2026-12-14T11:24:55.622589+00:00",
+   "level": "INFO",
+   "logger": "httpx2",
+   "message": "HTTP Request: POST https://foundry-llmd.openai.azure.com/openai/v1/chat/completions \"HTTP/1.1 200 OK\"",
+   "scan_id": "scan-5c440775a35f"
+  },
+  {
+   "ts": "2026-12-14T11:24:55.629398+00:00",
+   "level": "INFO",
+   "logger": "services.agents.server",
+   "message": "a2a task completed",
+   "scan_id": "scan-5c440775a35f",
+   "agent": "scanner-agent",
+   "skill": "scan_files",
+   "task_id": "1506a9a8-a5fc-4bf7-8cf3-90114b1c8143",
+   "hop": "out",
+   "ms": 20918
+  },
+  {
+   "ts": "2026-12-14T11:24:56.664231+00:00",
+   "level": "INFO",
+   "logger": "httpx2",
+   "message": "HTTP Request: POST https://foundry-llmd.openai.azure.com/openai/v1/chat/completions \"HTTP/1.1 200 OK\"",
+   "scan_id": "scan-5c440775a35f"
+  },
+  {
+   "ts": "2026-12-14T11:24:57.963787+00:00",
+   "level": "INFO",
+   "logger": "httpx2",
+   "message": "HTTP Request: POST https://foundry-llmd.openai.azure.com/openai/v1/chat/completions \"HTTP/1.1 200 OK\"",
+   "scan_id": "scan-5c440775a35f"
+  },
+  {
+   "ts": "2026-12-14T11:24:57.970111+00:00",
+   "level": "INFO",
+   "logger": "services.agents.server",
+   "message": "a2a task completed",
+   "scan_id": "scan-5c440775a35f",
+   "agent": "scanner-agent",
+   "skill": "scan_files",
+   "task_id": "47943380-7909-4999-a90c-2339afd24d53",
+   "hop": "out",
+   "ms": 23209
+  },
+  {
+   "ts": "2026-12-14T11:24:59.747228+00:00",
+   "level": "INFO",
+   "logger": "httpx2",
+   "message": "HTTP Request: POST https://foundry-llmd.openai.azure.com/openai/v1/chat/completions \"HTTP/1.1 200 OK\"",
+   "scan_id": "scan-5c440775a35f"
+  },
+  {
+   "ts": "2026-12-14T11:24:59.755313+00:00",
+   "level": "INFO",
+   "logger": "services.agents.server",
+   "message": "a2a task completed",
+   "scan_id": "scan-5c440775a35f",
+   "agent": "scanner-agent",
+   "skill": "scan_files",
+   "task_id": "07d26d57-8273-4985-9cc5-d43f2580fed0",
+   "hop": "out",
+   "ms": 24996
+  },
+  {
+   "ts": "2026-12-14T11:24:59.800809+00:00",
+   "level": "INFO",
+   "logger": "services.agents.server",
+   "message": "a2a task received",
+   "scan_id": "scan-5c440775a35f",
+   "agent": "validator-agent",
+   "skill": "validate_findings",
+   "task_id": "34bb2e21-9527-4ed2-814c-ea29fde779e5",
+   "hop": "in"
+  },
+  {
+   "ts": "2026-12-14T11:25:08.765285+00:00",
+   "level": "INFO",
+   "logger": "httpx2",
+   "message": "HTTP Request: POST https://foundry-llmd.openai.azure.com/openai/v1/embeddings \"HTTP/1.1 200 OK\"",
+   "scan_id": "scan-5c440775a35f"
+  },
+  {
+   "ts": "2026-12-14T11:25:08.786417+00:00",
+   "level": "INFO",
+   "logger": "httpx2",
+   "message": "HTTP Request: POST https://foundry-llmd.openai.azure.com/openai/v1/embeddings \"HTTP/1.1 200 OK\"",
+   "scan_id": "scan-5c440775a35f"
+  },
+  {
+   "ts": "2026-12-14T11:25:08.805828+00:00",
+   "level": "INFO",
+   "logger": "httpx2",
+   "message": "HTTP Request: POST https://foundry-llmd.openai.azure.com/openai/v1/embeddings \"HTTP/1.1 200 OK\"",
+   "scan_id": "scan-5c440775a35f"
+  },
+  {
+   "ts": "2026-12-14T11:25:08.926991+00:00",
+   "level": "INFO",
+   "logger": "httpx2",
+   "message": "HTTP Request: POST https://foundry-llmd.openai.azure.com/openai/v1/embeddings \"HTTP/1.1 200 OK\"",
+   "scan_id": "scan-5c440775a35f"
+  },
+  {
+   "ts": "2026-12-14T11:25:10.655648+00:00",
+   "level": "INFO",
+   "logger": "httpx2",
+   "message": "HTTP Request: POST https://foundry-llmd.openai.azure.com/openai/v1/embeddings \"HTTP/1.1 200 OK\"",
+   "scan_id": "scan-5c440775a35f"
+  },
+  {
+   "ts": "2026-12-14T11:25:10.704639+00:00",
+   "level": "INFO",
+   "logger": "httpx2",
+   "message": "HTTP Request: POST https://foundry-llmd.openai.azure.com/openai/v1/embeddings \"HTTP/1.1 200 OK\"",
+   "scan_id": "scan-5c440775a35f"
+  },
+  {
+   "ts": "2026-12-14T11:25:11.372896+00:00",
+   "level": "INFO",
+   "logger": "httpx2",
+   "message": "HTTP Request: POST https://foundry-llmd.openai.azure.com/openai/v1/embeddings \"HTTP/1.1 200 OK\"",
+   "scan_id": "scan-5c440775a35f"
+  },
+  {
+   "ts": "2026-12-14T11:25:14.240720+00:00",
+   "level": "INFO",
+   "logger": "httpx2",
+   "message": "HTTP Request: POST https://foundry-llmd.openai.azure.com/openai/v1/chat/completions \"HTTP/1.1 200 OK\"",
+   "scan_id": "scan-5c440775a35f"
+  },
+  {
+   "ts": "2026-12-14T11:25:14.713208+00:00",
+   "level": "INFO",
+   "logger": "httpx2",
+   "message": "HTTP Request: POST https://foundry-llmd.openai.azure.com/openai/v1/embeddings \"HTTP/1.1 200 OK\"",
+   "scan_id": "scan-5c440775a35f"
+  },
+  {
+   "ts": "2026-12-14T11:25:14.891302+00:00",
+   "level": "INFO",
+   "logger": "httpx2",
+   "message": "HTTP Request: POST https://foundry-llmd.openai.azure.com/openai/v1/chat/completions \"HTTP/1.1 200 OK\"",
+   "scan_id": "scan-5c440775a35f"
+  },
+  {
+   "ts": "2026-12-14T11:25:15.374440+00:00",
+   "level": "INFO",
+   "logger": "httpx2",
+   "message": "HTTP Request: POST https://foundry-llmd.openai.azure.com/openai/v1/embeddings \"HTTP/1.1 200 OK\"",
+   "scan_id": "scan-5c440775a35f"
+  },
+  {
+   "ts": "2026-12-14T11:25:15.574640+00:00",
+   "level": "INFO",
+   "logger": "httpx2",
+   "message": "HTTP Request: POST https://foundry-llmd.openai.azure.com/openai/v1/chat/completions \"HTTP/1.1 200 OK\"",
+   "scan_id": "scan-5c440775a35f"
+  },
+  {
+   "ts": "2026-12-14T11:25:16.041296+00:00",
+   "level": "INFO",
+   "logger": "httpx2",
+   "message": "HTTP Request: POST https://foundry-llmd.openai.azure.com/openai/v1/embeddings \"HTTP/1.1 200 OK\"",
+   "scan_id": "scan-5c440775a35f"
+  },
+  {
+   "ts": "2026-12-14T11:25:16.994560+00:00",
+   "level": "INFO",
+   "logger": "httpx2",
+   "message": "HTTP Request: POST https://foundry-llmd.openai.azure.com/openai/v1/chat/completions \"HTTP/1.1 200 OK\"",
+   "scan_id": "scan-5c440775a35f"
+  },
+  {
+   "ts": "2026-12-14T11:25:17.050059+00:00",
+   "level": "INFO",
+   "logger": "httpx2",
+   "message": "HTTP Request: POST https://foundry-llmd.openai.azure.com/openai/v1/embeddings \"HTTP/1.1 200 OK\"",
+   "scan_id": "scan-5c440775a35f"
+  },
+  {
+   "ts": "2026-12-14T11:25:20.097445+00:00",
+   "level": "INFO",
+   "logger": "httpx2",
+   "message": "HTTP Request: POST https://foundry-llmd.openai.azure.com/openai/v1/chat/completions \"HTTP/1.1 200 OK\"",
+   "scan_id": "scan-5c440775a35f"
+  },
+  {
+   "ts": "2026-12-14T11:25:20.124904+00:00",
+   "level": "INFO",
+   "logger": "httpx2",
+   "message": "HTTP Request: POST https://foundry-llmd.openai.azure.com/openai/v1/chat/completions \"HTTP/1.1 200 OK\"",
+   "scan_id": "scan-5c440775a35f"
+  },
+  {
+   "ts": "2026-12-14T11:25:20.535275+00:00",
+   "level": "INFO",
+   "logger": "httpx2",
+   "message": "HTTP Request: POST https://foundry-llmd.openai.azure.com/openai/v1/chat/completions \"HTTP/1.1 200 OK\"",
+   "scan_id": "scan-5c440775a35f"
+  },
+  {
+   "ts": "2026-12-14T11:25:20.542247+00:00",
+   "level": "INFO",
+   "logger": "services.code_validator_agent.validator",
+   "message": "validation finished",
+   "scan_id": "scan-5c440775a35f",
+   "repo": "seeded-a2a",
+   "validated": 20,
+   "rejected": 0,
+   "suppressed": 0,
+   "complete": true
+  },
+  {
+   "ts": "2026-12-14T11:25:20.544907+00:00",
+   "level": "INFO",
+   "logger": "services.agents.server",
+   "message": "a2a task completed",
+   "scan_id": "scan-5c440775a35f",
+   "agent": "validator-agent",
+   "skill": "validate_findings",
+   "task_id": "34bb2e21-9527-4ed2-814c-ea29fde779e5",
+   "hop": "out",
+   "ms": 20744
+  },
+  {
+   "ts": "2026-12-14T11:25:26.975330+00:00",
+   "level": "INFO",
+   "logger": "services.agents.server",
+   "message": "a2a task received",
+   "scan_id": "scan-5c440775a35f",
+   "agent": "report-validator-agent",
+   "skill": "validate_report",
+   "task_id": "c0e8eecd-6e78-452f-9d16-fa6951287c71",
+   "hop": "in"
+  },
+  {
+   "ts": "2026-12-14T11:25:29.713320+00:00",
+   "level": "INFO",
+   "logger": "services.agents.server",
+   "message": "a2a task completed",
+   "scan_id": "scan-5c440775a35f",
+   "agent": "report-validator-agent",
+   "skill": "validate_report",
+   "task_id": "c0e8eecd-6e78-452f-9d16-fa6951287c71",
+   "hop": "out",
+   "ms": 2738
+  }
+ ]
+}

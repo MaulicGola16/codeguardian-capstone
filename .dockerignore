@@ -12,3 +12,5 @@ docs/
 tests/
 evaluation/
 work/
+.state/
+scripts/

@@ -8,6 +8,7 @@ crypto, deserialisation and process execution first. Static findings raise a fil
 from __future__ import annotations
 
 import re
+from collections import defaultdict
 from dataclasses import dataclass, field
 from pathlib import PurePosixPath
 
@@ -152,3 +153,18 @@ def rank_files(
         ranked.append(rf)
     ranked.sort(key=lambda r: (-r.score, r.path))
     return ranked
+
+
+def group_files(selected: list[RankedFile], groups: int) -> list[list[RankedFile]]:
+    """Split the files chosen for review into at most `groups` groups by directory,
+    balancing the number of files (riskiest files are spread first)."""
+    if not selected:
+        return []
+    by_dir: dict[str, list[RankedFile]] = defaultdict(list)
+    for r in selected:
+        by_dir[str(PurePosixPath(r.path).parent)].append(r)
+    buckets: list[list[RankedFile]] = [[] for _ in range(min(groups, len(selected)))]
+    for _, files in sorted(by_dir.items(), key=lambda kv: -len(kv[1])):
+        for r in files:
+            min(buckets, key=len).append(r)
+    return [b for b in buckets if b]

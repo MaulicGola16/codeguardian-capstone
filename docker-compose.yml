@@ -1,6 +1,10 @@
-# Local multi-service run. Phase 3: the three MCP servers.
+# Local multi-service run: MCP servers (Phase 3), the five A2A agents and the
+# Orchestrator (Phase 9).
 #   docker compose up --build
-# Ports are bound to 127.0.0.1 only. Agents and the orchestrator join in later phases.
+# Only the MCP servers (for local tools and tests) and the Orchestrator publish ports, on
+# 127.0.0.1. Agents have no published port: only containers on this network reach them,
+# and every call needs a token signed for that agent by the Orchestrator.
+# Each service gets only the settings it uses (its scoped credentials) from .env.
 name: codeguardian
 
 services:
@@ -41,5 +45,105 @@ services:
     ports:
       - "127.0.0.1:8103:8000"
 
+  # ---------------------------------------------------------------- A2A agents (Phase 9)
+  scanner-agent:
+    build:
+      context: .
+      dockerfile: services/scanner_agent/Dockerfile
+    environment: &agent-common
+      A2A_SHARED_SECRET: ${A2A_SHARED_SECRET:?set A2A_SHARED_SECRET in .env}
+      A2A_PUBLIC_URL: http://scanner-agent:8000/
+      LOG_LEVEL: ${LOG_LEVEL:-INFO}
+      REPO_MCP_URL: http://repo-mcp:8000/mcp
+      ANALYSIS_MCP_URL: http://analysis-mcp:8000/mcp
+      AOAI_ENDPOINT: ${AOAI_ENDPOINT:-}
+      AOAI_API_KEY: ${AOAI_API_KEY:-}
+      CHAT_DEPLOYMENT: ${CHAT_DEPLOYMENT:-chat}
+      EMBED_DEPLOYMENT: ${EMBED_DEPLOYMENT:-embed}
+      SEARCH_ENDPOINT: ${SEARCH_ENDPOINT:-}
+      SEARCH_API_KEY: ${SEARCH_API_KEY:-}
+      SEARCH_INDEX: ${SEARCH_INDEX:-security-knowledge}
+      MAX_LLM_FILES: ${MAX_LLM_FILES:-12}
+      MAX_TOOL_CALLS: ${MAX_TOOL_CALLS:-120}
+      LLM_CONCURRENCY: ${LLM_CONCURRENCY:-4}
+    depends_on: [repo-mcp, analysis-mcp]
+
+  validator-agent:
+    build:
+      context: .
+      dockerfile: services/code_validator_agent/Dockerfile
+    environment:
+      <<: *agent-common
+      A2A_PUBLIC_URL: http://validator-agent:8000/
+      COSMOS_ENDPOINT: ${COSMOS_ENDPOINT:-}
+      COSMOS_KEY: ${COSMOS_KEY:-}
+      COSMOS_DB: ${COSMOS_DB:-codeguardian}
+    depends_on: [repo-mcp, analysis-mcp]
+
+  report-agent:
+    build:
+      context: .
+      dockerfile: services/report_agent/Dockerfile
+    environment:
+      A2A_SHARED_SECRET: ${A2A_SHARED_SECRET:?set A2A_SHARED_SECRET in .env}
+      A2A_PUBLIC_URL: http://report-agent:8000/
+      LOG_LEVEL: ${LOG_LEVEL:-INFO}
+
+  report-validator-agent:
+    build:
+      context: .
+      dockerfile: services/report_validator_agent/Dockerfile
+    environment:
+      A2A_SHARED_SECRET: ${A2A_SHARED_SECRET:?set A2A_SHARED_SECRET in .env}
+      A2A_PUBLIC_URL: http://report-validator-agent:8000/
+      LOG_LEVEL: ${LOG_LEVEL:-INFO}
+      REPO_MCP_URL: http://repo-mcp:8000/mcp
+      ANALYSIS_MCP_URL: http://analysis-mcp:8000/mcp
+      AOAI_ENDPOINT: ${AOAI_ENDPOINT:-}
+      AOAI_API_KEY: ${AOAI_API_KEY:-}
+      CHAT_DEPLOYMENT: ${CHAT_DEPLOYMENT:-chat}
+    depends_on: [repo-mcp, analysis-mcp]
+
+  pr-gate-agent:
+    build:
+      context: .
+      dockerfile: services/pr_gate_agent/Dockerfile
+    environment:
+      A2A_SHARED_SECRET: ${A2A_SHARED_SECRET:?set A2A_SHARED_SECRET in .env}
+      A2A_PUBLIC_URL: http://pr-gate-agent:8000/
+      LOG_LEVEL: ${LOG_LEVEL:-INFO}
+
+  # ---------------------------------------------------------------- Orchestrator
+  orchestrator:
+    build:
+      context: .
+      dockerfile: services/orchestrator/Dockerfile
+    environment:
+      A2A_ENABLED: "true"
+      A2A_SHARED_SECRET: ${A2A_SHARED_SECRET:?set A2A_SHARED_SECRET in .env}
+      A2A_TIMEOUT_SECONDS: ${A2A_TIMEOUT_SECONDS:-180}
+      A2A_RETRIES: ${A2A_RETRIES:-1}
+      SCANNER_A2A_URL: http://scanner-agent:8000/
+      VALIDATOR_A2A_URL: http://validator-agent:8000/
+      REPORT_A2A_URL: http://report-agent:8000/
+      REPORT_VALIDATOR_A2A_URL: http://report-validator-agent:8000/
+      PRGATE_A2A_URL: http://pr-gate-agent:8000/
+      COSMOS_ENDPOINT: ${COSMOS_ENDPOINT:-}
+      COSMOS_KEY: ${COSMOS_KEY:-}
+      COSMOS_DB: ${COSMOS_DB:-codeguardian}
+      ORCHESTRATOR_API_TOKEN: ${ORCHESTRATOR_API_TOKEN:-}
+      ORCHESTRATOR_ALLOW_LOCAL: "1"      # the seeded repo is mounted into repo-mcp
+      ORCHESTRATOR_ALLOW_FAULTS: ${ORCHESTRATOR_ALLOW_FAULTS:-0}
+      SCAN_GROUPS: ${SCAN_GROUPS:-3}
+      REPORT_MAX_RETRIES: ${REPORT_MAX_RETRIES:-1}
+      SCAN_TIMEOUT_SECONDS: ${SCAN_TIMEOUT_SECONDS:-600}
+      LOG_LEVEL: ${LOG_LEVEL:-INFO}
+    volumes:
+      - state:/state
+    ports:
+      - "127.0.0.1:8000:8000"
+    depends_on: [scanner-agent, validator-agent, report-agent, report-validator-agent, pr-gate-agent]
+
 volumes:
   work: {}
+  state: {}

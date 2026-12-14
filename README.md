@@ -23,7 +23,7 @@ it, and plain code makes the merge decision.
 | 6 | Validation agents | **Done**: 0 false positives after validation in 6/6 runs, no real defects lost; 7/7 planted bad candidates handled; corrupted report caught 4/4 every run |
 | 7 | Memory (Cosmos DB) | **Done**: findings history with new/existing/fixed, feedback API, suppression, LangGraph checkpointer; checkpoint in `evaluation/results/phase7/checkpoint.md` |
 | 8 | LangGraph orchestrator | **Done**: graph with parallel scan branches, report retry loop, human review, checkpointer and API; checkpoint in `evaluation/results/phase8/checkpoint.md` |
-| 9 | A2A services | Not started |
+| 9 | A2A services | **Done**: five agents as A2A services in Docker Compose, signed internal tokens, one correlation id across all hops, retry-once then fail closed; checkpoint in `evaluation/results/phase9/checkpoint.md` |
 | 10 | Pull request gate | Gate policy done; webhook not started |
 | 11-14 | Foundry/MAF, deployment, evaluation, demo | Evaluation scoring done |
 
@@ -31,6 +31,7 @@ it, and plain code makes the merge decision.
 
 ```
 common/                   shared package used by every service
+  a2a_auth.py             signed internal tokens for agent-to-agent calls
   models.py               Finding schema, severity, fingerprint
   report.py               JSON report draft and its summary counts
   config.py               settings from environment / .env (Appendix B)
@@ -69,6 +70,11 @@ services/
     checkpointer.py       LangGraph checkpointer (short-term state survives restarts)
   feedback_api/app.py     FastAPI: mark findings false positive / accepted risk / fixed
   scan_pipeline/          sequential scan -> validate -> remember -> report -> check
+  agents/                 the five agents as A2A services (Phase 9)
+    skills.py             each agent's skills, JSON in / JSON out
+    cards.py              agent cards: name, description, skills, endpoint, auth
+    server.py             A2A Python SDK + FastAPI app per agent, token check
+    gateway.py            Orchestrator side: in-process or A2A calls, retry, trace
   orchestrator/           LangGraph workflow (Phase 8)
     graph.py              nodes, conditional edges, fan-out, retry loop, human review
     state.py              ScanState (section 4.8) with reducers for parallel branches
@@ -79,6 +85,7 @@ scripts/
   mcp_smoke_test.py       end-to-end check of the running MCP servers
   phase7_checkpoint.py    scans twice with a false-positive decision in between
   phase8_checkpoint.py    full scan, broken report and PR review through the API
+  phase9_checkpoint.py    Compose run: trace across A2A agents, stopped-agent failure
 docker-compose.yml        local multi-service run
 evaluation/
   seeded_repo/            deliberately vulnerable test code (scan input only)
@@ -175,6 +182,39 @@ detail, no duplicates, well-formed CWE/OWASP ids (a missing reference is a warni
 LLM only judges whether each explanation matches the code, whether the fix is
 appropriate and whether the wording is clear. The result is approved, or a list of
 defects for the Report Generator. Results: `evaluation/results/phase6_results.md`.
+
+## A2A services (Phase 9)
+
+```powershell
+docker compose up -d --build      # MCP servers, five agents, orchestrator
+$token = (Select-String '^ORCHESTRATOR_API_TOKEN=(.*)' .env).Matches.Groups[1].Value
+Invoke-RestMethod -Method Post http://127.0.0.1:8000/scans -Headers @{Authorization="Bearer $token"} `
+  -ContentType application/json -Body '{"local":"seeded_repo","repo_id":"seeded"}'
+python scripts/phase9_checkpoint.py
+```
+
+| Agent (A2A) | Skills in its card | Uses |
+|---|---|---|
+| scanner-agent | plan_scan, scan_files, scan_diff | repo-mcp, analysis-mcp, Azure OpenAI, AI Search |
+| validator-agent | validate_findings | repo-mcp, Azure OpenAI, AI Search, Cosmos (feedback) |
+| report-agent | build_report | nothing external |
+| report-validator-agent | validate_report | repo-mcp, Azure OpenAI (optional judgement) |
+| pr-gate-agent | decide_pr, publish_result | github-mcp (Phase 10) |
+
+- Each agent runs the A2A Python SDK (1.4) in its own FastAPI service and container,
+  serves its agent card at `/.well-known/agent-card.json` and takes A2A tasks over
+  JSON-RPC. Input and output are JSON text parts (exact numbers).
+- With `A2A_ENABLED=true` the Orchestrator discovers each card, checks the skill is
+  offered, sends the task and reads the `result` artifact. The scan id is the A2A
+  context id and is in every log line, so one id traces a run across all services;
+  each hop (agent, skill, task id, time, attempts) is also stored in the run's `trace`.
+- Calls carry a short-lived token signed with `A2A_SHARED_SECRET` for that one agent;
+  agents accept only the Orchestrator as caller. Agents publish no ports in Compose.
+  Each container gets only the settings it needs.
+- A call that times out or cannot connect is retried once (`A2A_RETRIES`), then the
+  node fails and the workflow fails closed; PR mode blocks without asking the
+  (possibly down) PR gate agent.
+- Without `A2A_ENABLED` the same skills run in-process (tests and local development).
 
 ## Orchestrator (Phase 8)
 

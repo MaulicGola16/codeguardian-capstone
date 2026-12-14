@@ -10,13 +10,15 @@ from fastapi.testclient import TestClient
 from langchain_core.messages import AIMessage
 
 from common.config import Settings
+from services.agents.gateway import LocalAgents
+from services.agents.skills import Runtime
 from services.memory.checkpointer import async_sqlite_checkpointer
 from services.memory.store import InMemoryMemory
 from services.orchestrator.api import create_app
-from services.orchestrator.graph import Deps, build_graph, group_files
+from services.orchestrator.graph import Deps, build_graph
 from services.orchestrator.service import Orchestrator, config_for
 from services.orchestrator.storage import LocalReportStore
-from services.scanner_agent.planner import RankedFile
+from services.scanner_agent.planner import RankedFile, group_files
 from services.scanner_agent.toolbox import ToolError
 from tests.test_scanner_agent import DB_PY
 from tests.test_scanner_agent import FakeToolbox as _ScannerToolbox
@@ -138,22 +140,28 @@ def make_orch(
     critical=True,
     fail_import=False,
     files=FILES,
+    static_complete=True,
     **settings_kw,
 ):
     memory = InMemoryMemory()
     reports = LocalReportStore(tmp_path / "reports")
     tb_static = static_payload(make_finding, critical=critical)
+    if not static_complete:
+        tb_static["complete"] = False
+        tb_static["tools"] = [{"tool": "bandit", "status": "error"}]
 
-    async def factory(scan_id):
+    async def factory():
         return Toolbox(files, tb_static, fail_import=fail_import)
 
-    deps = Deps(
-        model=Model(),
-        memory=memory,
-        reports=reports,
+    st = settings(**settings_kw)
+    model = Model()
+    runtime = Runtime(
+        settings=st,
+        model_factory=lambda: model,
+        memory_factory=lambda: memory,
         toolbox_factory=factory,
-        settings=settings(**settings_kw),
     )
+    deps = Deps(agents=LocalAgents.shared(runtime), memory=memory, reports=reports, settings=st)
     from langgraph.checkpoint.memory import InMemorySaver
 
     graph = build_graph(deps, checkpointer or InMemorySaver())
@@ -317,26 +325,15 @@ def test_prepare_failure_routes_to_fail(tmp_path, make_finding):
     orch, _, _ = make_orch(tmp_path, make_finding, fail_import=True)
     _, st = asyncio.run(run_scan(orch))
     assert st["status"] == "failed"
-    assert any("prepare_repo: ToolError" in e for e in st["errors"])
+    assert any(e.startswith("prepare_repo:") and "ToolError" in e for e in st["errors"])
 
 
 def test_incomplete_scan_blocks_pr(tmp_path, make_finding):
-    orch, _, reports = make_orch(tmp_path, make_finding, critical=False)
-    orch.deps.toolbox_factory = _incomplete_factory(make_finding)
+    orch, _, reports = make_orch(tmp_path, make_finding, critical=False, static_complete=False)
     scan_id, st = asyncio.run(run_scan(orch, mode="pr", files=["shop/db.py"]))
     d = reports.load(scan_id)["decision"]
     assert d["decision"] == "block" and "did not complete" in d["reasons"][0]
     assert st["scan_complete"] is False
-
-
-def _incomplete_factory(make_finding):
-    async def factory(scan_id):
-        payload = static_payload(make_finding, critical=False)
-        payload["complete"] = False
-        payload["tools"] = [{"tool": "bandit", "status": "error"}]
-        return Toolbox(FILES, payload)
-
-    return factory
 
 
 # ---------------------------------------------------------------- persistence

@@ -105,6 +105,7 @@ class Orchestrator:
             "decision": v.get("decision"),
             "report_uri": v.get("report_uri"),
             "errors": v.get("errors", []),
+            "trace": v.get("trace", []),
         }
 
     async def review(self, scan_id: str, decision: dict) -> bool:
