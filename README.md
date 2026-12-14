@@ -26,7 +26,8 @@ it, and plain code makes the merge decision.
 | 9 | A2A services | **Done**: five agents as A2A services in Docker Compose, signed internal tokens, one correlation id across all hops, retry-once then fail closed; checkpoint in `evaluation/results/phase9/checkpoint.md` |
 | 10 | Pull request gate | **Done**: signed webhook, PR-mode scan of changed and neighbouring files, check/status and review on GitHub, recorded override; checkpoint in `evaluation/results/phase10/checkpoint.md` |
 | 11 | Foundry Agent Service, Agent Framework | **11B done**: MAF workflows (sequential, concurrent) and MAF PR Gate agent, comparison in `docs/maf-vs-langgraph.md`; **11A built, live run waiting for the Azure AI User role** (`evaluation/results/phase11/checkpoint.md`) |
-| 12-14 | Deployment, evaluation, demo | Evaluation scoring done |
+| 12 | Deployment on Azure Container Apps | **Done**: `infra/deploy.sh` (ACR Tasks, Key Vault, managed identity, Azure Files, 9 apps); a real PR gated end to end with logs in Log Analytics (`evaluation/results/phase12/checkpoint.md`) |
+| 13-14 | Evaluation, demo | Evaluation scoring done |
 
 ## Repository layout
 
