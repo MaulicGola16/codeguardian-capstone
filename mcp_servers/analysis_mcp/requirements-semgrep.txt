@@ -1,0 +1,5 @@
+# Semgrep runs as a subprocess from its own virtualenv (/opt/semgrep in the image):
+# semgrep 1.189.0 pins mcp==1.29.0, which has known CVEs; the MCP server itself uses
+# mcp 1.30.0 (requirements.txt). Semgrep's own mcp copy is only used by `semgrep mcp`,
+# which is never run.
+semgrep==1.189.0

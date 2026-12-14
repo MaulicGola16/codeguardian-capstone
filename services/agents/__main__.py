@@ -27,6 +27,9 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--port", type=int, default=None)
     args = parser.parse_args(argv)
     configure_logging()
+    from common.telemetry import configure_telemetry
+
+    configure_telemetry(args.agent)
 
     import uvicorn
 

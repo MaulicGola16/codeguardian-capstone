@@ -145,8 +145,13 @@ done
 put_secret acr-password "$(az acr credential show -n "$ACR" --query 'passwords[0].value' -o tsv)"
 echo "  acr-password"
 
+# Application Insights (Phase 13, infra/observability.sh): wired in once its secret exists
+APPINSIGHTS=()
+exists az keyvault secret show --vault-name "$KV" -n appinsights-connection-string &&
+  APPINSIGHTS=(--appinsights) && echo "  appinsights-connection-string (from observability.sh)"
+
 render() {
-  "$PYTHON" infra/render_apps.py --out "$OUT" --env-id "$ENV_ID" --acr "$ACR" \
+  "$PYTHON" infra/render_apps.py "${APPINSIGHTS[@]}" --out "$OUT" --env-id "$ENV_ID" --acr "$ACR" \
     --identity-id "$IDENTITY_ID" --kv-uri "$KV_URI" --tag "$TAG" --location "$LOCATION" \
     --settings "$ENV_FILE" "$@" >/dev/null
 }

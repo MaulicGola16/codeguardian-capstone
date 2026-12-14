@@ -32,6 +32,7 @@ from fastapi.responses import JSONResponse
 
 from common.a2a_auth import TokenError, verify_token
 from common.logging import get_logger, scan_id_var
+from common.telemetry import record_agent_usage
 from services.agents.cards import JSON, agent_card
 from services.agents.skills import SKILLS, Runtime
 
@@ -90,6 +91,7 @@ class SkillExecutor(AgentExecutor):
             await updater.start_work()
             result = await self.skills[skill](read_json(context.message.parts), self.runtime)
             await updater.add_artifact([json_part(result)], name="result")
+            record_agent_usage(self.agent, skill, result.get("usage"))
             await updater.complete()
             log.info(
                 "a2a task completed",

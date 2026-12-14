@@ -13,8 +13,11 @@ ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 \
 COPY --from=gitleaks /usr/bin/gitleaks /usr/local/bin/gitleaks
 
 WORKDIR /app
-COPY mcp_servers/analysis_mcp/requirements.txt .
-RUN pip install --no-cache-dir -r requirements.txt
+COPY mcp_servers/analysis_mcp/requirements.txt mcp_servers/analysis_mcp/requirements-semgrep.txt ./
+RUN pip install --no-cache-dir -r requirements.txt \
+    && python -m venv /opt/semgrep \
+    && /opt/semgrep/bin/pip install --no-cache-dir -r requirements-semgrep.txt \
+    && ln -s /opt/semgrep/bin/semgrep /usr/local/bin/semgrep
 
 COPY common/ common/
 COPY mcp_servers/__init__.py mcp_servers/server_base.py mcp_servers/

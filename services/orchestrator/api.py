@@ -81,6 +81,9 @@ def create_app(orchestrator: Orchestrator | None = None, token: str | None = Non
             yield
             return
         configure_logging()
+        from common.telemetry import configure_telemetry
+
+        configure_telemetry("orchestrator")
         s = get_settings()
         from services.agents.gateway import gateway_from_settings
         from services.pr_gate_agent.publisher import McpGitHub

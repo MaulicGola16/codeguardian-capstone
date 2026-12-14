@@ -214,8 +214,12 @@ def render(app: str, spec: dict, a: argparse.Namespace, settings: dict[str, str]
     env += [{"name": k, "value": settings[k]} for k in spec.get("env_from", []) if settings.get(k)]
     if app == "orchestrator" and a.public_url:
         env.append({"name": "PUBLIC_BASE_URL", "value": a.public_url})
-    secret_names = sorted(set(spec.get("secrets", {}).values()) | {"acr-password"})
-    env += [{"name": k, "secretRef": v} for k, v in spec.get("secrets", {}).items()]
+    secrets = dict(spec.get("secrets", {}))
+    if a.appinsights and (app in AGENTS or app == "orchestrator"):
+        # metrics to Application Insights (Phase 13); created by infra/observability.sh
+        secrets["APPLICATIONINSIGHTS_CONNECTION_STRING"] = kv("appinsights-connection-string")
+    secret_names = sorted(set(secrets.values()) | {"acr-password"})
+    env += [{"name": k, "secretRef": v} for k, v in secrets.items()]
     container = {
         "name": app,
         "image": f"{a.acr}.azurecr.io/{spec['image']}:{a.tag}",
@@ -300,6 +304,11 @@ def main() -> None:
     p.add_argument("--public-url", default="")
     p.add_argument("--settings", default=".env")
     p.add_argument("--only", nargs="*", default=None)
+    p.add_argument(
+        "--appinsights",
+        action="store_true",
+        help="wire the Key Vault secret appinsights-connection-string into agents and orchestrator",
+    )
     a = p.parse_args()
     settings = read_env(Path(a.settings))
     out = Path(a.out)

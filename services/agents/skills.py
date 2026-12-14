@@ -94,13 +94,26 @@ def _ranked_dump(items: list[RankedFile]) -> list[dict]:
     ]
 
 
+async def _toolbox(p: dict, rt: Runtime) -> Toolbox:
+    """A toolbox whose LLM token budget is what is left of the scan's budget."""
+    tb = await rt.toolbox()
+    if p.get("max_tokens") is not None and hasattr(tb, "budget"):
+        tb.budget.max_tokens = max(0, int(p["max_tokens"]))
+    return tb
+
+
+def _usage(tb) -> dict:
+    budget = getattr(tb, "budget", None)
+    return budget.usage() if budget is not None and hasattr(budget, "usage") else {}
+
+
 # ------------------------------------------------------------------ scanner-agent
 
 
 async def plan_scan(p: dict, rt: Runtime) -> dict:
     """Import or clone the repository, inventory it, run static analysis once and rank the
     files; return the files for LLM review split into groups for parallel scanning."""
-    tb = await rt.toolbox()
+    tb = await _toolbox(p, rt)
     source = p.get("source") or {}
     if source.get("local"):
         info = await tb.import_local_repo(source["local"], p["repo"])
@@ -133,6 +146,7 @@ async def plan_scan(p: dict, rt: Runtime) -> dict:
         "file_groups": [_ranked_dump(g) for g in groups],
         "plan_complete": plan.result.complete,
         "errors": plan.result.errors,
+        "usage": _usage(tb),
     }
 
 
@@ -156,7 +170,7 @@ async def _neighbours(tb, repo: str, files: list[str], diff: str) -> list[str]:
 
 async def scan_files(p: dict, rt: Runtime) -> dict:
     """LLM review of one group of files (one parallel branch)."""
-    tb = await rt.toolbox()
+    tb = await _toolbox(p, rt)
     agent = ScannerAgent(tb, rt.model, rt.settings)
     partial = ScanResult(repo=p["repo"], complete=True, findings=[], limits=agent.limits)
     targets = _ranked(p["group"])
@@ -170,14 +184,20 @@ async def scan_files(p: dict, rt: Runtime) -> dict:
             "rejected": [r.as_dict() for a in analyses for r in a.rejected],
             "errors": partial.errors,
         },
+        "usage": _usage(tb),
     }
 
 
 async def scan_diff(p: dict, rt: Runtime) -> dict:
     """Scan only the given (changed) files end to end: plan, review, merge."""
-    tb = await rt.toolbox()
+    tb = await _toolbox(p, rt)
     result = await ScannerAgent(tb, rt.model, rt.settings).scan(p["repo"], only_files=p["files"])
-    return {"findings": dump(result.findings), "complete": result.complete, "errors": result.errors}
+    return {
+        "findings": dump(result.findings),
+        "complete": result.complete,
+        "errors": result.errors,
+        "usage": _usage(tb),
+    }
 
 
 # ------------------------------------------------------------------ validator-agent
@@ -185,7 +205,7 @@ async def scan_diff(p: dict, rt: Runtime) -> dict:
 
 async def validate_findings(p: dict, rt: Runtime) -> dict:
     """Merge static and LLM candidates, then confirm or reject each one."""
-    tb = await rt.toolbox()
+    tb = await _toolbox(p, rt)
     merged, _ = merge_findings(
         findings(p.get("static_findings")), findings(p.get("candidate_findings"))
     )
@@ -205,6 +225,7 @@ async def validate_findings(p: dict, rt: Runtime) -> dict:
             "llm_calls": v.llm_calls,
         },
         "errors": v.errors,
+        "usage": _usage(tb),
     }
 
 
@@ -245,19 +266,21 @@ async def build_report(p: dict, rt: Runtime) -> dict:
 
 
 async def validate_report(p: dict, rt: Runtime) -> dict:
-    tb = await rt.toolbox()
+    tb = await _toolbox(p, rt)
     if rt.settings.report_validator_backend == "foundry":
         from services.foundry.report_validator import FoundryReportValidator
 
-        return await FoundryReportValidator(tb, settings=rt.settings).validate(
+        verdict = await FoundryReportValidator(tb, settings=rt.settings).validate(
             p["report"], p["repo"]
         )
+        return {**verdict, "usage": _usage(tb)}
     model = rt.model if p.get("judge") else None
     verdict = await ReportValidator(tb, model).validate(p["report"], p["repo"])
     return {
         "approved": verdict.approved,
         "defects": [d.model_dump(mode="json") for d in verdict.defects],
         "llm_calls": verdict.llm_calls,
+        "usage": _usage(tb),
     }
 
 
@@ -265,17 +288,21 @@ async def validate_report(p: dict, rt: Runtime) -> dict:
 
 
 async def decide_pr(p: dict, rt: Runtime) -> dict:
+    from services.pr_gate_agent.scope import ChangeScope
+
     result = decide(
         findings(p.get("findings")),
         scan_ok=bool(p.get("scan_ok")),
         report_ok=bool(p.get("report_ok", True)),
         error=p.get("error"),
+        scope=ChangeScope.from_pr(p.get("changed_files"), p.get("diff")),
     )
     return {
         "decision": result.decision.value,
         "reasons": result.reasons,
         "blocking": [f.id for f in result.blocking],
         "warnings": [f.id for f in result.warnings],
+        "pre_existing": [f.id for f in result.pre_existing],
         "counts": result.counts,
         "check_conclusion": result.check_conclusion,
         "review_event": result.review_event,

@@ -21,6 +21,7 @@ import httpx
 
 from common.a2a_auth import issue_token
 from common.logging import get_logger, scan_id_var
+from common.telemetry import record_agent_usage
 from services.agents.cards import JSON
 from services.agents.skills import SKILLS, Runtime
 
@@ -79,6 +80,7 @@ class LocalAgents:
             raise AgentCallError(f"{agent}.{skill} failed: {type(exc).__name__}: {exc}") from exc
         finally:
             scan_id_var.reset(token)
+        record_agent_usage(agent, skill, result.get("usage"))
         return result, Hop(
             agent, skill, None, "completed", round((time.monotonic() - started) * 1000)
         )

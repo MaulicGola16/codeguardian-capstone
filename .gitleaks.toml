@@ -7,4 +7,4 @@ useDefault = true
 # scanner can be measured. They are not real credentials.
 [allowlist]
 description = "Deliberately vulnerable evaluation fixture"
-paths = ['''evaluation/seeded_repo/''']
+paths = ['''evaluation/seeded_repo/''', '''evaluation/pr_testset/''']

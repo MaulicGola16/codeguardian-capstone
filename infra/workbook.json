@@ -1,0 +1,126 @@
+{
+ "version": "Notebook/1.0",
+ "items": [
+  {
+   "type": 1,
+   "content": {
+    "json": "## CodeGuardian AI\nScans, gate decisions, validator rejections and LLM cost from the OpenTelemetry metrics the orchestrator and agents send (`codeguardian.*` in `customMetrics`). Last 30 days."
+   },
+   "name": "header"
+  },
+  {
+   "type": 3,
+   "content": {
+    "version": "KqlItem/1.0",
+    "query": "customMetrics\n| where name == \"codeguardian.scans\"\n| extend decision = tostring(customDimensions.decision)\n| summarize scans = sum(valueSum) by bin(timestamp, 1d), decision",
+    "size": 0,
+    "title": "Scans per day",
+    "timeContext": {
+     "durationMs": 2592000000
+    },
+    "queryType": 0,
+    "resourceType": "microsoft.insights/components",
+    "visualization": "barchart"
+   },
+   "name": "scans-per-day"
+  },
+  {
+   "type": 3,
+   "content": {
+    "version": "KqlItem/1.0",
+    "query": "customMetrics\n| where name == \"codeguardian.scan.duration\"\n| summarize avg_seconds = round(sum(valueSum) / sum(valueCount), 1) by bin(timestamp, 1d)",
+    "size": 0,
+    "title": "Average scan duration (s)",
+    "timeContext": {
+     "durationMs": 2592000000
+    },
+    "queryType": 0,
+    "resourceType": "microsoft.insights/components",
+    "visualization": "linechart"
+   },
+   "name": "average-scan-duration-(s)"
+  },
+  {
+   "type": 3,
+   "content": {
+    "version": "KqlItem/1.0",
+    "query": "customMetrics\n| where name == \"codeguardian.scans\" and tostring(customDimensions.mode) == \"pr\"\n| summarize total = sum(valueSum), blocked = sumif(valueSum, tostring(customDimensions.decision) == \"block\") by bin(timestamp, 1d)\n| extend block_rate = round(100.0 * blocked / total, 1)\n| project timestamp, block_rate, blocked, total",
+    "size": 0,
+    "title": "PR block rate (%)",
+    "timeContext": {
+     "durationMs": 2592000000
+    },
+    "queryType": 0,
+    "resourceType": "microsoft.insights/components",
+    "visualization": "linechart"
+   },
+   "name": "pr-block-rate-(%)"
+  },
+  {
+   "type": 3,
+   "content": {
+    "version": "KqlItem/1.0",
+    "query": "customMetrics\n| where name in (\"codeguardian.validator.rejected\", \"codeguardian.findings\")\n| summarize rejected = sumif(valueSum, name == \"codeguardian.validator.rejected\"), reported = sumif(valueSum, name == \"codeguardian.findings\") by bin(timestamp, 1d)\n| extend rejection_rate = round(100.0 * rejected / (rejected + reported), 1)\n| project timestamp, rejection_rate, rejected, reported",
+    "size": 0,
+    "title": "Validator rejection rate (%)",
+    "timeContext": {
+     "durationMs": 2592000000
+    },
+    "queryType": 0,
+    "resourceType": "microsoft.insights/components",
+    "visualization": "linechart"
+   },
+   "name": "validator-rejection-rate-(%)"
+  },
+  {
+   "type": 3,
+   "content": {
+    "version": "KqlItem/1.0",
+    "query": "let scans = customMetrics | where name == \"codeguardian.scans\" | summarize scans = sum(valueSum) by day = bin(timestamp, 1d);\ncustomMetrics\n| where name == \"codeguardian.llm.cost_usd\"\n| summarize cost = sum(valueSum) by day = bin(timestamp, 1d)\n| join kind=leftouter scans on day\n| project day, cost_usd = round(cost, 4), cost_per_scan = round(cost / scans, 4), scans",
+    "size": 0,
+    "title": "LLM cost per scan (USD)",
+    "timeContext": {
+     "durationMs": 2592000000
+    },
+    "queryType": 0,
+    "resourceType": "microsoft.insights/components",
+    "visualization": "table"
+   },
+   "name": "llm-cost-per-scan-(usd)"
+  },
+  {
+   "type": 3,
+   "content": {
+    "version": "KqlItem/1.0",
+    "query": "customMetrics\n| where name == \"codeguardian.llm.tokens\"\n| summarize tokens = sum(valueSum) by agent = tostring(customDimensions.agent), kind = tostring(customDimensions.kind)\n| order by tokens desc",
+    "size": 0,
+    "title": "LLM tokens by agent",
+    "timeContext": {
+     "durationMs": 2592000000
+    },
+    "queryType": 0,
+    "resourceType": "microsoft.insights/components",
+    "visualization": "table"
+   },
+   "name": "llm-tokens-by-agent"
+  },
+  {
+   "type": 3,
+   "content": {
+    "version": "KqlItem/1.0",
+    "query": "customMetrics\n| where name == \"codeguardian.findings\"\n| summarize findings = sum(valueSum) by severity = tostring(customDimensions.severity)",
+    "size": 0,
+    "title": "Findings by severity",
+    "timeContext": {
+     "durationMs": 2592000000
+    },
+    "queryType": 0,
+    "resourceType": "microsoft.insights/components",
+    "visualization": "piechart"
+   },
+   "name": "findings-by-severity"
+  }
+ ],
+ "isLocked": false,
+ "fallbackResourceIds": []
+}

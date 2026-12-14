@@ -27,7 +27,8 @@ it, and plain code makes the merge decision.
 | 10 | Pull request gate | **Done**: signed webhook, PR-mode scan of changed and neighbouring files, check/status and review on GitHub, recorded override; checkpoint in `evaluation/results/phase10/checkpoint.md` |
 | 11 | Foundry Agent Service, Agent Framework | **11B done**: MAF workflows (sequential, concurrent) and MAF PR Gate agent, comparison in `docs/maf-vs-langgraph.md`; **11A built, live run waiting for the Azure AI User role** (`evaluation/results/phase11/checkpoint.md`) |
 | 12 | Deployment on Azure Container Apps | **Done**: `infra/deploy.sh` (ACR Tasks, Key Vault, managed identity, Azure Files, 9 apps); a real PR gated end to end with logs in Log Analytics (`evaluation/results/phase12/checkpoint.md`) |
-| 13-14 | Evaluation, demo | Evaluation scoring done |
+| 13 | Observability, security, evaluation | **Done**: token budget per scan, OpenTelemetry metrics to Application Insights with a workbook and budget alert (`infra/observability.sh`), prompt/RAG experiments, 10-PR test set (10/10 correct approve or block with diff-aware gating, both prompt-injection PRs blocked), security review (`docs/security-review.md`); evaluation sheet in `evaluation/results/phase13/evaluation-sheet.md` |
+| 14 | Demo and walkthrough | Not started |
 
 ## Repository layout
 
@@ -215,6 +216,40 @@ images of the current git commit.
 - **Logs**: every container logs JSON to the environment's Log Analytics workspace; query
   `ContainerAppConsoleLogs_CL` and filter on the scan id.
 
+## Observability, security and evaluation (Phase 13)
+
+```powershell
+docker compose up -d repo-mcp analysis-mcp
+python scripts/phase13_experiments.py          # 5 prompt/RAG configurations x 2 runs (~25 min)
+python scripts/phase13_pr_testset.py           # 10 pull requests through the graph (~10 min)
+```
+
+```bash
+# Azure Cloud Shell, after the Phase 13 commit is pushed and pulled there
+RG=Azure SUFFIX=maulic BUDGET_EMAIL=<your e-mail> bash infra/observability.sh
+RG=Azure SUFFIX=maulic bash infra/deploy.sh    # new image tag; apps get the connection string
+```
+
+- **Cost controls**: `MAX_TOKENS_PER_SCAN` (default 400,000) is shared by every agent in a
+  scan; each call gets what is left, and a scan that runs out fails closed. File, tool-call
+  and time limits as before. A monthly Azure budget (`budget-codeguard-<suffix>`, filtered
+  to this deployment's resources because the resource group is shared) e-mails at 80%
+  actual and 100% forecast.
+- **Metrics** (`common/telemetry.py`, OpenTelemetry): scan duration, scans by mode,
+  status and decision, findings by severity, validator rejections, LLM tokens and
+  estimated cost per agent, tool calls. Exported to Application Insights when
+  `APPLICATIONINSIGHTS_CONNECTION_STRING` is set, a no-op otherwise. The workbook
+  `CodeGuardian AI` (`infra/workbook.json`) shows scans per day, average duration, block
+  rate, validator rejection rate and cost per scan.
+- **Experiments**: `SCANNER_PROMPT_VERSION` (v1, v2) and `RAG_TOP_K` (0 = no RAG, 3, 4, 6);
+  results in `evaluation/results/phase13/experiments.md`.
+- **10-PR test set**: SQL injection, command injection, hard-coded key, vulnerable
+  dependency, docs-only, clean refactor, smell-only, two prompt-injection PRs and a clean
+  feature, each through the graph in PR mode; results in
+  `evaluation/results/phase13/pr_testset.md`.
+- **Security review**: `docs/security-review.md` (ingress, identity and secrets,
+  containers and pip-audit results, LLM risks, known gaps).
+
 ## Foundry and Microsoft Agent Framework (Phase 11)
 
 **11A, Report Validation Agent on Foundry Agent Service.** `python -m services.foundry
@@ -250,7 +285,13 @@ checks the decision and that every planned call succeeded. Comparison with LangG
    diff through github-mcp, and runs the workflow in PR mode on the changed files plus
    files that call functions the diff changed. If the branch moved since the event, the
    scan fails closed.
-3. `pr-gate-agent` applies the policy (section 4.4) and posts the result:
+3. `pr-gate-agent` applies the policy (section 4.4) and posts the result. The gate is
+   diff-aware (Phase 13, `GATE_SCOPE=changed`): only critical/major vulnerabilities, bugs
+   and errors within 3 lines of a line the PR added, edited or deleted block it; the
+   same findings in code the PR did not touch (or in neighbouring files scanned for
+   context) are listed under **Pre-existing** and do not block. A changed file without
+   line information in the diff counts as changed everywhere; without a diff, or with
+   `GATE_SCOPE=all`, every finding counts.
 
 | Decision | GitHub App | Personal token |
 |---|---|---|

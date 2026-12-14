@@ -98,8 +98,10 @@ def _finding_line(f: dict) -> str:
 
 def summary_markdown(decision: dict, findings: list[dict], report_url: str | None) -> str:
     blocking = set(decision.get("blocking") or [])
+    pre = set(decision.get("pre_existing") or [])
     blockers = [f for f in findings if f["id"] in blocking]
-    others = [f for f in findings if f["id"] not in blocking]
+    earlier = [f for f in findings if f["id"] in pre]
+    others = [f for f in findings if f["id"] not in blocking | pre]
     verdict = {
         "block": "Blocked",
         "approve": "Approved",
@@ -109,9 +111,15 @@ def summary_markdown(decision: dict, findings: list[dict], report_url: str | Non
     lines += [f"- {r}" for r in decision.get("reasons", [])]
     if blockers:
         lines += ["", "**Blocking findings**", *[_finding_line(f) for f in blockers[:MAX_LISTED]]]
+    if earlier:
+        lines += [
+            "",
+            "**Pre-existing** (serious, but in code this pull request did not change)",
+            *[_finding_line(f) for f in earlier[:MAX_LISTED]],
+        ]
     if others:
         lines += ["", "**Warnings**", *[_finding_line(f) for f in others[:MAX_LISTED]]]
-    if len(findings) > 2 * MAX_LISTED:
+    if len(findings) > 3 * MAX_LISTED:
         lines += ["", "…and more; see the full report."]
     override = decision.get("override")
     if override:

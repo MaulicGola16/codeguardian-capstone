@@ -15,7 +15,7 @@ from langgraph.types import Command
 
 from common.logging import get_logger
 from services.memory.models import now
-from services.orchestrator.graph import Deps
+from services.orchestrator.graph import Deps, usage_totals
 
 log = get_logger(__name__)
 
@@ -114,6 +114,7 @@ class Orchestrator:
             "report_uri": v.get("report_uri"),
             "errors": v.get("errors", []),
             "trace": v.get("trace", []),
+            "usage": usage_totals(v),
             "pr": v.get("pr"),
         }
 

@@ -72,3 +72,4 @@ class ScanBranch(TypedDict):
     group: list[dict]
     static_findings: list[dict]
     deadline: float
+    max_tokens: int  # this branch's share of the scan's remaining token budget

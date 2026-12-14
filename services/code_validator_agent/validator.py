@@ -377,6 +377,7 @@ class CodeValidator:
         for attempt in range(2):
             self._toolbox.budget.spend_llm_call()
             ai = await self._judge.ainvoke(messages)
+            self._toolbox.budget.record_usage(ai)
             calls = [c for c in (getattr(ai, "tool_calls", None) or []) if c["name"] == SUBMIT_TOOL]
             if not calls:
                 raise RuntimeError("model did not return verdicts")

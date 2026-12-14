@@ -103,7 +103,8 @@ class ScannerAgent:
     def __init__(self, toolbox: Toolbox, model, settings: Settings | None = None):
         self._toolbox = toolbox
         self._model = model
-        self._limits = ScanLimits.from_settings(settings or get_settings())
+        self._settings = settings or get_settings()
+        self._limits = ScanLimits.from_settings(self._settings)
 
     @property
     def limits(self) -> ScanLimits:
@@ -266,7 +267,12 @@ class ScannerAgent:
         result: ScanResult,
     ) -> list[FileAnalysis]:
         analyst = LLMAnalyst(
-            self._model, self._toolbox, repo, max_rounds=self._limits.max_tool_rounds_per_file
+            self._model,
+            self._toolbox,
+            repo,
+            max_rounds=self._limits.max_tool_rounds_per_file,
+            prompt_version=self._settings.scanner_prompt_version,
+            rag_top_k=self._settings.rag_top_k,
         )
         semaphore = asyncio.Semaphore(self._limits.llm_concurrency)
         done: list[FileAnalysis] = []

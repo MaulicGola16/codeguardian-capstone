@@ -22,9 +22,9 @@ from services.scanner_agent.planner import RankedFile
 from services.scanner_agent.prompts import (
     FILE_PROMPT,
     SUBMIT_TOOL,
-    SYSTEM_PROMPT,
     SubmitFindings,
     escape_untrusted,
+    system_prompt,
 )
 from services.scanner_agent.toolbox import BudgetExceeded, Toolbox
 
@@ -57,7 +57,7 @@ class _KnowledgeArgs(BaseModel):
     language: str | None = None
 
 
-def build_tools(toolbox: Toolbox, repo: str) -> list[StructuredTool]:
+def build_tools(toolbox: Toolbox, repo: str, rag_top_k: int = 4) -> list[StructuredTool]:
     """LLM-facing tools. The repository is fixed by code; the model cannot switch it."""
 
     async def read_file(path: str, start: int = 1, end: int = 120) -> str:
@@ -77,9 +77,9 @@ def build_tools(toolbox: Toolbox, repo: str) -> list[StructuredTool]:
         )
 
     async def security_knowledge_search(query: str, language: str | None = None) -> str:
-        return format_passages(await toolbox.knowledge_search(query, language, 4))
+        return format_passages(await toolbox.knowledge_search(query, language, rag_top_k))
 
-    return [
+    tools = [
         StructuredTool.from_function(
             coroutine=read_file,
             name="read_file",
@@ -102,6 +102,7 @@ def build_tools(toolbox: Toolbox, repo: str) -> list[StructuredTool]:
             args_schema=_KnowledgeArgs,
         ),
     ]
+    return tools if rag_top_k > 0 else tools[:2]  # rag_top_k=0: no knowledge tool
 
 
 def numbered(lines: list[str], first: int = 1) -> str:
@@ -119,12 +120,22 @@ def static_summary(findings: list[Finding]) -> str:
 
 
 class LLMAnalyst:
-    def __init__(self, model, toolbox: Toolbox, repo: str, *, max_rounds: int = 4):
+    def __init__(
+        self,
+        model,
+        toolbox: Toolbox,
+        repo: str,
+        *,
+        max_rounds: int = 4,
+        prompt_version: str = "v2",
+        rag_top_k: int = 4,
+    ):
         self._model = model
         self._toolbox = toolbox
         self._repo = repo
         self._max_rounds = max_rounds
-        self._tools = build_tools(toolbox, repo)
+        self._system = system_prompt(prompt_version, rag=rag_top_k > 0)
+        self._tools = build_tools(toolbox, repo, rag_top_k)
         self._by_name = {t.name: t for t in self._tools}
         self._explore = model.bind_tools([*self._tools, SubmitFindings], tool_choice="required")
         self._submit_only = model.bind_tools([SubmitFindings], tool_choice=SUBMIT_TOOL)
@@ -150,7 +161,7 @@ class LLMAnalyst:
             static=static_summary(static),
             numbered=escape_untrusted(numbered(file_lines)),
         )
-        messages = [SystemMessage(SYSTEM_PROMPT), HumanMessage(prompt)]
+        messages = [SystemMessage(self._system), HumanMessage(prompt)]
         submitted: SubmitFindings | None = None
         validation_retries = 1
         force_submit = False
@@ -163,6 +174,7 @@ class LLMAnalyst:
             )
             self._toolbox.budget.spend_llm_call()
             ai = await runner.ainvoke(messages)
+            self._toolbox.budget.record_usage(ai)
             result.rounds += 1
             messages.append(ai)
             calls = list(getattr(ai, "tool_calls", None) or [])

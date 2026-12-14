@@ -7,6 +7,7 @@ Azure, Container Apps sets them and secrets arrive as Key Vault references.
 from __future__ import annotations
 
 from functools import lru_cache
+from typing import Literal
 
 from pydantic import Field, SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -82,10 +83,16 @@ class Settings(BaseSettings):
     max_tool_calls: int = Field(default=120, ge=5)  # MCP + RAG tool calls per run
     max_tool_rounds_per_file: int = Field(default=4, ge=1)  # LLM tool-use turns per file
     llm_concurrency: int = Field(default=4, ge=1)
+    scanner_prompt_version: str = "v2"  # v1 (Phase 5 baseline) or v2 (with checklist)
+    rag_top_k: int = Field(default=4, ge=0, le=10)  # knowledge passages; 0 = no RAG tool
+    max_tokens_per_scan: int = Field(default=400_000, ge=1000)  # LLM tokens, all agents
 
     # Orchestrator (Phase 8)
     scan_groups: int = Field(default=3, ge=1)  # parallel scan branches
     report_max_retries: int = Field(default=1, ge=0)  # report rebuilds before failing
+    # PR gate: block on findings in the changed lines only ("changed") or anywhere in the
+    # scanned files ("all", the behaviour before Phase 13)
+    gate_scope: Literal["changed", "all"] = "changed"
     checkpoint_path: str = ".state/checkpoints.sqlite"
     report_dir: str = ".state/reports"  # local report store until Blob Storage (Phase 12)
 

@@ -1,8 +1,8 @@
-mcp==1.29.0
+mcp==1.30.0
 pydantic==2.14.4
 pydantic-settings==2.16.4
 # Static analysers
-semgrep==1.189.0
+# semgrep: requirements-semgrep.txt (own virtualenv; it pins an older mcp)
 bandit==1.9.4
 pip-audit==2.10.1
 ruff==0.17.7

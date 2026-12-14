@@ -24,6 +24,7 @@ from langgraph.errors import GraphBubbleUp
 from langgraph.graph import END, START, StateGraph
 from langgraph.types import Send, interrupt
 
+from common import telemetry
 from common.config import Settings, get_settings
 from common.logging import get_logger
 from common.models import Finding
@@ -73,6 +74,25 @@ def expired(state: dict) -> bool:
     return bool(state.get("deadline")) and time.time() > state["deadline"]
 
 
+LLM_SKILLS = {"scan_files", "scan_diff", "validate_findings", "validate_report"}
+
+
+def tokens_used(state: dict) -> int:
+    """LLM tokens spent so far in this scan, from the usage recorded on each hop."""
+    return sum(
+        int(u.get("input_tokens", 0)) + int(u.get("output_tokens", 0))
+        for u in (h.get("usage") or {} for h in state.get("trace", []))
+    )
+
+
+def usage_totals(state: dict) -> dict:
+    total = {"input_tokens": 0, "output_tokens": 0, "llm_calls": 0, "tool_calls": 0}
+    for h in state.get("trace", []):
+        for k in total:
+            total[k] += int((h.get("usage") or {}).get(k, 0))
+    return total
+
+
 def corrupt_report(report: dict) -> dict:
     """Test-only fault: a fake file path and a wrong total, as in the Phase 8 checkpoint."""
     bad = {**report, "summary": {**report["summary"]}, "findings": list(report["findings"])}
@@ -103,9 +123,24 @@ def guarded(name: str, fn):
 def build_graph(deps: Deps, checkpointer=None):
     s = deps.settings
 
-    async def call(state: dict, agent: str, skill: str, payload: dict) -> tuple[dict, dict]:
-        result, hop = await deps.agents.call(agent, skill, payload, state["scan_id"])
-        return result, {**hop.as_dict(), "via": deps.agents.mode, "at": now()}
+    async def call(
+        state: dict, agent: str, skill: str, payload: dict, *, max_tokens: int | None = None
+    ) -> tuple[dict, dict]:
+        """Call an agent with what is left of the scan's token budget; the hop (kept in
+        the run's trace) records the call's token usage."""
+        if max_tokens is None:
+            max_tokens = s.max_tokens_per_scan - tokens_used(state)
+        if skill in LLM_SKILLS and max_tokens <= 0:
+            raise RuntimeError(f"token budget of {s.max_tokens_per_scan} per scan used up")
+        result, hop = await deps.agents.call(
+            agent, skill, {**payload, "max_tokens": max_tokens}, state["scan_id"]
+        )
+        return result, {
+            **hop.as_dict(),
+            "via": deps.agents.mode,
+            "at": now(),
+            "usage": result.get("usage") or {},
+        }
 
     def memory_repo(state: dict) -> str:
         return state.get("memory_repo") or state["repo"]
@@ -157,6 +192,7 @@ def build_graph(deps: Deps, checkpointer=None):
                     "group": branch["group"],
                     "static_findings": branch["static_findings"],
                 },
+                max_tokens=branch.get("max_tokens"),
             )
         except Exception as exc:  # noqa: BLE001 - a lost branch makes the scan incomplete
             return {
@@ -264,6 +300,9 @@ def build_graph(deps: Deps, checkpointer=None):
                 "findings": state.get("validated_findings", []),
                 "scan_ok": bool(state.get("scan_complete")),
                 "report_ok": True,
+                # diff-aware gating: block only on findings in the lines the PR changed
+                "changed_files": state.get("files") if s.gate_scope == "changed" else None,
+                "diff": state.get("diff") if s.gate_scope == "changed" else None,
             },
         )
         return {"decision": decision, "trace": [hop]}
@@ -298,6 +337,7 @@ def build_graph(deps: Deps, checkpointer=None):
             report["decision"] = state["decision"]
         report["scan_id"] = state["scan_id"]
         report["trace"] = state.get("trace", [])
+        report["usage"] = usage_totals(state)
         uri = deps.reports.save(state["scan_id"], report)
         hops = []
         if state.get("mode") == "pr":
@@ -366,6 +406,25 @@ def build_graph(deps: Deps, checkpointer=None):
                 errors=list(state.get("errors", []))[-20:],
             )
         )
+        if state.get("human_decision") is None:  # count each scan once, not again on override
+            _record_metrics(state, complete=complete, report=report)
+
+    def _record_metrics(state: dict, *, complete: bool, report: dict | None) -> None:
+        from datetime import datetime
+
+        try:
+            started = datetime.fromisoformat(state.get("started_at", now()))
+            seconds = (datetime.fromisoformat(now()) - started).total_seconds()
+        except ValueError:
+            seconds = 0.0
+        telemetry.record_scan(
+            mode=state.get("mode", "full"),
+            status="completed" if report is not None else "failed",
+            decision=(state.get("decision") or {}).get("decision"),
+            seconds=seconds,
+            findings=(report or {}).get("findings", []),
+            rejected=int((state.get("validation") or {}).get("rejected", 0)),
+        )
 
     # ------------------------------------------------------------- routing
 
@@ -388,6 +447,7 @@ def build_graph(deps: Deps, checkpointer=None):
                         if f["file_path"] in {x["path"] for x in g}
                     ],
                     "deadline": state.get("deadline", 0),
+                    "max_tokens": (s.max_tokens_per_scan - tokens_used(state)) // len(groups),
                 },
             )
             for g in groups

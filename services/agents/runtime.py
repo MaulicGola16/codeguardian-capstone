@@ -30,7 +30,11 @@ def runtime_for(agent: str, settings: Settings | None = None) -> Runtime:
             return await McpToolbox.connect(
                 s.repo_mcp_url or "http://localhost:8101/mcp",
                 s.analysis_mcp_url or "http://localhost:8102/mcp",
-                Budget(max_tool_calls=s.max_tool_calls, seconds=s.scan_timeout_seconds),
+                Budget(
+                    max_tool_calls=s.max_tool_calls,
+                    seconds=s.scan_timeout_seconds,
+                    max_tokens=s.max_tokens_per_scan,
+                ),
             )
 
         rt.toolbox_factory = toolbox

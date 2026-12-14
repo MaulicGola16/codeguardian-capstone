@@ -27,8 +27,11 @@ class ToolError(RuntimeError):
 class Budget:
     max_tool_calls: int
     seconds: float
+    max_tokens: int | None = None  # LLM tokens (input + output) this budget may spend
     tool_calls: int = 0
     llm_calls: int = 0
+    input_tokens: int = 0
+    output_tokens: int = 0
     started: float = field(default_factory=time.monotonic)
 
     @property
@@ -49,9 +52,29 @@ class Budget:
             raise BudgetExceeded(f"tool-call limit of {self.max_tool_calls} reached")
         self.tool_calls += 1
 
+    @property
+    def tokens(self) -> int:
+        return self.input_tokens + self.output_tokens
+
     def spend_llm_call(self) -> None:
         self.check_time()
+        if self.max_tokens is not None and self.tokens >= self.max_tokens:
+            raise BudgetExceeded(f"token budget of {self.max_tokens} used up")
         self.llm_calls += 1
+
+    def record_usage(self, message) -> None:
+        """Add the token usage a LangChain chat model reported for one call."""
+        usage = getattr(message, "usage_metadata", None) or {}
+        self.input_tokens += int(usage.get("input_tokens") or 0)
+        self.output_tokens += int(usage.get("output_tokens") or 0)
+
+    def usage(self) -> dict:
+        return {
+            "input_tokens": self.input_tokens,
+            "output_tokens": self.output_tokens,
+            "llm_calls": self.llm_calls,
+            "tool_calls": self.tool_calls,
+        }
 
 
 class Toolbox(Protocol):

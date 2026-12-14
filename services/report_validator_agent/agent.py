@@ -119,6 +119,7 @@ class ReportValidator:
         messages = [SystemMessage(SYSTEM_PROMPT), HumanMessage("\n\n".join(parts))]
         self._toolbox.budget.spend_llm_call()
         ai = await self._judge.ainvoke(messages)
+        self._toolbox.budget.record_usage(ai)
         calls = [c for c in (getattr(ai, "tool_calls", None) or []) if c["name"] == "SubmitReview"]
         ids = {f.id for f in batch}
         try:
