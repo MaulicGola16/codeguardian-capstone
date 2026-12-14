@@ -70,6 +70,9 @@ class Settings(BaseSettings):
     # Foundry Agent Service
     foundry_project_endpoint: str | None = None
     foundry_agent_id: str | None = None
+    # "local" (Phase 6 agent) or "foundry" (the report-validator agent on Foundry, Phase 11A)
+    report_validator_backend: str = "local"
+    repo_mcp_public_url: str | None = None  # repo-mcp reachable from Foundry (MCP tool)
 
     # Safety and cost limits
     max_files: int = Field(default=200, ge=1)

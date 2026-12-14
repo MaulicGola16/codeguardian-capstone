@@ -1,0 +1,21 @@
+{
+ "decision": "block",
+ "reasons": [
+  "11 blocking finding(s); worst severity is critical."
+ ],
+ "plan": [
+  "create_commit_status",
+  "submit_review"
+ ],
+ "agent_answer": "block",
+ "called_tools": [
+  "apply_gate_policy",
+  "create_commit_status",
+  "submit_review"
+ ],
+ "mode": "dry-run",
+ "recorded_calls": [
+  "create_commit_status",
+  "submit_review"
+ ]
+}

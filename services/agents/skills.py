@@ -246,6 +246,12 @@ async def build_report(p: dict, rt: Runtime) -> dict:
 
 async def validate_report(p: dict, rt: Runtime) -> dict:
     tb = await rt.toolbox()
+    if rt.settings.report_validator_backend == "foundry":
+        from services.foundry.report_validator import FoundryReportValidator
+
+        return await FoundryReportValidator(tb, settings=rt.settings).validate(
+            p["report"], p["repo"]
+        )
     model = rt.model if p.get("judge") else None
     verdict = await ReportValidator(tb, model).validate(p["report"], p["repo"])
     return {

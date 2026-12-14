@@ -1,0 +1,19 @@
+{
+ "variant": "sequential",
+ "seconds": 130.0,
+ "decision": "block",
+ "reasons": [
+  "11 blocking finding(s); worst severity is critical."
+ ],
+ "findings": 21,
+ "complete": true,
+ "branches": [],
+ "checkpoints": 1,
+ "errors": [],
+ "score": {
+  "matched": 20,
+  "false_positives": 1,
+  "recall": 0.833,
+  "precision": 0.952
+ }
+}

@@ -25,7 +25,8 @@ it, and plain code makes the merge decision.
 | 8 | LangGraph orchestrator | **Done**: graph with parallel scan branches, report retry loop, human review, checkpointer and API; checkpoint in `evaluation/results/phase8/checkpoint.md` |
 | 9 | A2A services | **Done**: five agents as A2A services in Docker Compose, signed internal tokens, one correlation id across all hops, retry-once then fail closed; checkpoint in `evaluation/results/phase9/checkpoint.md` |
 | 10 | Pull request gate | **Done**: signed webhook, PR-mode scan of changed and neighbouring files, check/status and review on GitHub, recorded override; checkpoint in `evaluation/results/phase10/checkpoint.md` |
-| 11-14 | Foundry/MAF, deployment, evaluation, demo | Evaluation scoring done |
+| 11 | Foundry Agent Service, Agent Framework | **11B done**: MAF workflows (sequential, concurrent) and MAF PR Gate agent, comparison in `docs/maf-vs-langgraph.md`; **11A built, live run waiting for the Azure AI User role** (`evaluation/results/phase11/checkpoint.md`) |
+| 12-14 | Deployment, evaluation, demo | Evaluation scoring done |
 
 ## Repository layout
 
@@ -75,6 +76,8 @@ services/
     cards.py              agent cards: name, description, skills, endpoint, auth
     server.py             A2A Python SDK + FastAPI app per agent, token check
     gateway.py            Orchestrator side: in-process or A2A calls, retry, trace
+  foundry/                Report Validation Agent on Foundry Agent Service (Phase 11A)
+  maf/                    Microsoft Agent Framework: workflows and PR Gate agent (Phase 11B)
   orchestrator/           LangGraph workflow (Phase 8)
     graph.py              nodes, conditional edges, fan-out, retry loop, human review
     state.py              ScanState (section 4.8) with reducers for parallel branches
@@ -185,6 +188,31 @@ detail, no duplicates, well-formed CWE/OWASP ids (a missing reference is a warni
 LLM only judges whether each explanation matches the code, whether the fix is
 appropriate and whether the wording is clear. The result is approved, or a list of
 defects for the Report Generator. Results: `evaluation/results/phase6_results.md`.
+
+## Foundry and Microsoft Agent Framework (Phase 11)
+
+**11A, Report Validation Agent on Foundry Agent Service.** `python -m services.foundry
+create` creates the `report-validator` prompt agent in the Foundry project (checklist as
+instructions, JSON output, repo-mcp as an MCP tool when `REPO_MCP_PUBLIC_URL` is set).
+With `REPORT_VALIDATOR_BACKEND=foundry` the Report Validation Agent runs the mechanical
+checks in Python and asks the Foundry agent for the judgement checks; no verdict means no
+approval. Foundry Agent Service needs Microsoft Entra ID with the **Azure AI User** role
+(`python -m services.foundry check` tells you if it is missing).
+
+**11B, Microsoft Agent Framework.**
+
+```powershell
+docker compose up -d repo-mcp analysis-mcp github-mcp
+python -m services.maf workflow --variant sequential --score
+python -m services.maf workflow --variant concurrent --score
+python -m services.maf pr-gate          # dry run: GitHub calls recorded, not sent
+```
+
+The concurrent workflow runs the security analysers and the quality scan (Ruff + LLM
+review) in parallel and merges them with a fan-in edge. The MAF PR Gate agent must call a
+policy tool whose inputs are bound in code, then the github-mcp publishing tools; code
+checks the decision and that every planned call succeeded. Comparison with LangGraph:
+[`docs/maf-vs-langgraph.md`](docs/maf-vs-langgraph.md).
 
 ## Pull request gate (Phase 10)
 

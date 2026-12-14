@@ -31,6 +31,11 @@ langgraph-checkpoint-sqlite>=2.0
 # Phase 9: A2A agent services (containers pin exact versions in services/requirements.txt)
 a2a-sdk[http-server]>=1.4,<2
 
+# Phase 11: Foundry Agent Service and Microsoft Agent Framework
+azure-ai-projects>=2.12
+agent-framework-core>=1.27
+agent-framework-openai>=1.18
+
 # Later phases (installed when that phase starts)
 # azure-storage-blob>=12.22 # reports
 # azure-keyvault-secrets>=4.8
