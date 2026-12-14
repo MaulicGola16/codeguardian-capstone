@@ -42,6 +42,8 @@ services:
       GITHUB_READ_TOKEN: ${GITHUB_READ_TOKEN:-}
       GITHUB_WRITE_TOKEN: ${GITHUB_WRITE_TOKEN:-}
       GITHUB_TOKEN: ${GITHUB_TOKEN:-}
+      GITHUB_APP_ID: ${GITHUB_APP_ID:-}
+      GITHUB_PRIVATE_KEY: ${GITHUB_PRIVATE_KEY:-}
     ports:
       - "127.0.0.1:8103:8000"
 
@@ -112,6 +114,8 @@ services:
       A2A_SHARED_SECRET: ${A2A_SHARED_SECRET:?set A2A_SHARED_SECRET in .env}
       A2A_PUBLIC_URL: http://pr-gate-agent:8000/
       LOG_LEVEL: ${LOG_LEVEL:-INFO}
+      GITHUB_MCP_URL: http://github-mcp:8000/mcp
+    depends_on: [github-mcp]
 
   # ---------------------------------------------------------------- Orchestrator
   orchestrator:
@@ -132,6 +136,10 @@ services:
       COSMOS_KEY: ${COSMOS_KEY:-}
       COSMOS_DB: ${COSMOS_DB:-codeguardian}
       ORCHESTRATOR_API_TOKEN: ${ORCHESTRATOR_API_TOKEN:-}
+      GITHUB_MCP_URL: http://github-mcp:8000/mcp
+      WEBHOOK_SECRET: ${WEBHOOK_SECRET:-}
+      PUBLIC_BASE_URL: ${PUBLIC_BASE_URL:-}
+      OVERRIDE_REVIEWERS: ${OVERRIDE_REVIEWERS:-}
       ORCHESTRATOR_ALLOW_LOCAL: "1"      # the seeded repo is mounted into repo-mcp
       ORCHESTRATOR_ALLOW_FAULTS: ${ORCHESTRATOR_ALLOW_FAULTS:-0}
       SCAN_GROUPS: ${SCAN_GROUPS:-3}

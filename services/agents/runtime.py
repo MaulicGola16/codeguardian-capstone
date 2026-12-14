@@ -9,6 +9,7 @@ from services.agents.skills import Runtime
 USES_MODEL = {"scanner-agent", "validator-agent", "report-validator-agent"}
 USES_MCP = {"scanner-agent", "validator-agent", "report-validator-agent"}
 USES_MEMORY = {"validator-agent"}
+USES_GITHUB = {"pr-gate-agent"}
 
 
 def runtime_for(agent: str, settings: Settings | None = None) -> Runtime:
@@ -33,4 +34,8 @@ def runtime_for(agent: str, settings: Settings | None = None) -> Runtime:
             )
 
         rt.toolbox_factory = toolbox
+    if agent in USES_GITHUB:
+        from services.pr_gate_agent.publisher import McpGitHub
+
+        rt.github_factory = lambda: McpGitHub(s.github_mcp_url or "http://localhost:8103/mcp")
     return rt

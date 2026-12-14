@@ -10,6 +10,7 @@ behind an A2A endpoint.
 
 from __future__ import annotations
 
+import re
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field
 from typing import Any
@@ -45,6 +46,7 @@ class Runtime:
     model_factory: Callable[[], Any] | None = None
     memory_factory: Callable[[], Any] | None = None
     toolbox_factory: Callable[[], Awaitable[Toolbox]] | None = None
+    github_factory: Callable[[], Any] | None = None
     _model: Any = None
     _memory: Any = None
 
@@ -59,6 +61,11 @@ class Runtime:
         if self._memory is None and self.memory_factory:
             self._memory = self.memory_factory()
         return self._memory
+
+    def github(self):
+        if self.github_factory is None:
+            raise RuntimeError("this agent has no github-mcp connection")
+        return self.github_factory()
 
     async def toolbox(self) -> Toolbox:
         if self.toolbox_factory is None:
@@ -102,17 +109,49 @@ async def plan_scan(p: dict, rt: Runtime) -> dict:
     else:
         info = {"repo_id": p["repo"]}
     repo = info["repo_id"]
-    plan = await ScannerAgent(tb, rt.model, rt.settings).plan(repo, only_files=p.get("files"))
+    files = p.get("files")
+    neighbours: list[str] = []
+    if files is not None and p.get("diff"):
+        neighbours = await _neighbours(tb, repo, files, p["diff"])
+        files = [*files, *neighbours]
+    plan = await ScannerAgent(tb, rt.model, rt.settings).plan(repo, only_files=files)
+    expected = p.get("expected_commit")
+    commit = str(info.get("commit") or "")
+    if expected and re.fullmatch(r"[0-9a-f]{40}", commit) and commit != expected:
+        plan.result.complete = False
+        plan.result.errors.append(
+            f"branch moved: scanned {info['commit'][:12]}, pull request head is {expected[:12]}"
+        )
     groups = group_files(plan.selected, int(p.get("groups") or rt.settings.scan_groups))
     return {
         "repo": repo,
         "commit": info.get("commit"),
+        "scanned_files": files,
+        "neighbours": neighbours,
         "static_findings": dump(plan.static),
         "scan_plan": plan.result.model_dump(mode="json"),
         "file_groups": [_ranked_dump(g) for g in groups],
         "plan_complete": plan.result.complete,
         "errors": plan.result.errors,
     }
+
+
+MAX_NEIGHBOUR_FUNCTIONS = 8
+MAX_NEIGHBOURS = 10
+
+
+async def _neighbours(tb, repo: str, files: list[str], diff: str) -> list[str]:
+    """Files that call functions the diff changed (scanned too, since they may break)."""
+    from services.scanner_agent.planner import changed_functions, source_files
+
+    names = sorted({n for fns in changed_functions(diff).values() for n in fns})
+    found: list[str] = []
+    for name in names[:MAX_NEIGHBOUR_FUNCTIONS]:
+        hits = await tb.search_code(repo, rf"\b{name}\(", True)
+        for path in source_files(sorted({h["file"] for h in hits})):
+            if path not in files and path not in found:
+                found.append(path)
+    return found[:MAX_NEIGHBOURS]
 
 
 async def scan_files(p: dict, rt: Runtime) -> dict:
@@ -151,7 +190,7 @@ async def validate_findings(p: dict, rt: Runtime) -> dict:
         findings(p.get("static_findings")), findings(p.get("candidate_findings"))
     )
     validator = CodeValidator(tb, rt.model, rt.memory, concurrency=rt.settings.llm_concurrency)
-    v = await validator.validate(p["repo"], merged)
+    v = await validator.validate(p["repo"], merged, memory_repo=p.get("memory_repo"))
     return {
         "complete": v.complete,
         "validated": dump(v.validated),
@@ -239,8 +278,14 @@ async def decide_pr(p: dict, rt: Runtime) -> dict:
 
 
 async def publish_result(p: dict, rt: Runtime) -> dict:
-    """Post the decision to GitHub (check run and review) through github-mcp: Phase 10."""
-    return {"published": False, "reason": "GitHub publishing is added in Phase 10"}
+    """Post the decision on the pull request (check run or status, and review)."""
+    from services.pr_gate_agent.publisher import publish_decision
+
+    if not p.get("pr") or not p["pr"].get("number"):
+        return {"published": False, "reason": "not a GitHub pull request"}
+    return await publish_decision(
+        rt.github(), p["pr"], p["decision"], p.get("findings", []), p.get("report_url")
+    )
 
 
 SKILLS: dict[str, dict[str, Callable[[dict, Runtime], Awaitable[dict]]]] = {

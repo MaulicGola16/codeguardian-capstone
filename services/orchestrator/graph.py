@@ -4,8 +4,9 @@
       --> build_report --> validate_report
             approved:  full -> publish            pr -> decide_pr
             rejected:  retries left -> build_report      otherwise -> fail
-    decide_pr: blocked by findings -> human_review (pauses for a reviewer) -> publish
-               otherwise -> publish
+    decide_pr --> publish (PR: check run or status and review on GitHub)
+    publish: PR blocked by findings -> human_review (pauses for an authorised reviewer)
+             -> publish again with the override; otherwise END
     any node: error or time budget exceeded -> fail (fails closed)
 
 The nodes call the agents through an ``AgentGateway``: in-process, or over A2A when
@@ -33,6 +34,7 @@ from services.memory.store import MemoryStore
 from services.orchestrator.state import ScanBranch, ScanState
 from services.orchestrator.storage import ReportStore
 from services.pr_gate_agent.policy import Decision, decide
+from services.pr_gate_agent.publisher import GitHubTools, publish_failure
 
 log = get_logger(__name__)
 
@@ -56,6 +58,11 @@ class Deps:
     reports: ReportStore
     settings: Settings = field(default_factory=get_settings)
     judge_report: bool = False
+    github: GitHubTools | None = None  # the Orchestrator's own github-mcp connection
+
+    def report_url(self, scan_id: str) -> str | None:
+        base = (self.settings.public_base_url or "").rstrip("/")
+        return f"{base}/scans/{scan_id}/report" if base else None
 
 
 def findings(items: list[dict] | None) -> list[Finding]:
@@ -100,7 +107,11 @@ def build_graph(deps: Deps, checkpointer=None):
         result, hop = await deps.agents.call(agent, skill, payload, state["scan_id"])
         return result, {**hop.as_dict(), "via": deps.agents.mode, "at": now()}
 
+    def memory_repo(state: dict) -> str:
+        return state.get("memory_repo") or state["repo"]
+
     async def prepare_repo(state: ScanState) -> dict:
+        pr = state.get("pr") or {}
         plan, hop = await call(
             state,
             "scanner-agent",
@@ -110,11 +121,14 @@ def build_graph(deps: Deps, checkpointer=None):
                 "source": state.get("source"),
                 "files": state.get("files"),
                 "groups": s.scan_groups,
+                "diff": state.get("diff"),
+                "expected_commit": pr.get("head_sha"),
             },
         )
-        start_run(deps.memory, plan["repo"], state["scan_id"])
+        start_run(deps.memory, memory_repo(state), state["scan_id"])
         return {
             "repo": plan["repo"],
+            "scanned_files": plan.get("scanned_files"),
             "status": "running",
             "file_inventory": [r["path"] for r in plan["scan_plan"].get("ranked", [])],
             "static_findings": plan["static_findings"],
@@ -168,17 +182,19 @@ def build_graph(deps: Deps, checkpointer=None):
                 "repo": state["repo"],
                 "static_findings": state.get("static_findings", []),
                 "candidate_findings": state.get("candidate_findings", []),
+                "memory_repo": memory_repo(state),
             },
         )
         complete = scan_ok and v["complete"]
+        scanned = state.get("scanned_files")
         changes = record_scan(
             deps.memory,
-            state["repo"],
+            memory_repo(state),
             state["scan_id"],
             findings(v["validated"]),
             suppressed=findings(v["suppressed"]),
             complete=complete,
-            scanned_files=set(state["files"]) if state.get("files") is not None else None,
+            scanned_files=set(scanned) if scanned is not None else None,
         )
         group_errors = [e for g in state.get("group_reports", []) for e in g.get("errors", [])]
         return {
@@ -289,7 +305,12 @@ def build_graph(deps: Deps, checkpointer=None):
                 state,
                 "pr-gate-agent",
                 "publish_result",
-                {"pr": state.get("pr"), "decision": state.get("decision"), "report_uri": uri},
+                {
+                    "pr": state.get("pr"),
+                    "decision": state.get("decision"),
+                    "findings": state.get("validated_findings", []),
+                    "report_url": deps.report_url(state["scan_id"]),
+                },
             )
             hops.append(hop)
         _save_run(state, complete=bool(state.get("scan_complete")), report=report)
@@ -299,11 +320,8 @@ def build_graph(deps: Deps, checkpointer=None):
         update: dict = {"status": "failed", "failed": True}
         if state.get("mode") == "pr":
             # decided here, not by pr-gate-agent: the failure may be that agent being down
-            result = decide(
-                [],
-                scan_ok=False,
-                error="; ".join(state.get("errors", [])[-1:]) or "workflow failed",
-            )
+            reason = "; ".join(state.get("errors", [])[-1:]) or "workflow failed"
+            result = decide([], scan_ok=False, error=reason)
             update["decision"] = {
                 "decision": result.decision.value,
                 "reasons": result.reasons,
@@ -311,6 +329,12 @@ def build_graph(deps: Deps, checkpointer=None):
                 "review_event": result.review_event,
                 "override": None,
             }
+            pr = state.get("pr") or {}
+            if deps.github and pr.get("number"):
+                try:
+                    await publish_failure(deps.github, pr, reason)
+                except Exception as exc:  # noqa: BLE001 - GitHub may be the failure
+                    log.warning("could not post failure to GitHub", extra={"error": str(exc)})
         if state.get("report_status") == "rejected":
             update["errors"] = [f"report rejected after {state.get('retry_count', 0)} rebuild(s)"]
         try:
@@ -325,7 +349,9 @@ def build_graph(deps: Deps, checkpointer=None):
         deps.memory.save_run(
             RunRecord(
                 id=state["scan_id"],
-                repo=state.get("repo", "unknown"),
+                repo=state.get("memory_repo") or state.get("repo", "unknown"),
+                pr=state.get("pr"),
+                decision=state.get("decision"),
                 started_at=state.get("started_at", now()),
                 finished_at=now(),
                 complete=complete,
@@ -380,13 +406,18 @@ def build_graph(deps: Deps, checkpointer=None):
             return "decide_pr" if state.get("mode") == "pr" else "publish"
         return "build_report" if state.get("retry_count", 0) < s.report_max_retries else "fail"
 
-    def after_decision(state: ScanState) -> str:
+    def after_publish(state: ScanState):
         if state.get("failed"):
             return "fail"
         d = state.get("decision") or {}
-        if d.get("decision") == Decision.BLOCK.value and d.get("blocking"):
-            return "human_review"  # blocked by findings: a reviewer may override
-        return "publish"
+        if (
+            state.get("mode") == "pr"
+            and d.get("decision") == Decision.BLOCK.value
+            and d.get("blocking")
+            and state.get("human_decision") is None
+        ):
+            return "human_review"  # result is on GitHub; an authorised reviewer may override
+        return END
 
     g = StateGraph(ScanState)
     for name, fn in [
@@ -414,9 +445,9 @@ def build_graph(deps: Deps, checkpointer=None):
     g.add_conditional_edges(
         "validate_report", after_report_check, ["decide_pr", "publish", "build_report", "fail"]
     )
-    g.add_conditional_edges("decide_pr", after_decision, ["human_review", "publish", "fail"])
+    g.add_conditional_edges("decide_pr", ok_or_fail("publish"), ["publish", "fail"])
     g.add_conditional_edges("human_review", ok_or_fail("publish"), ["publish", "fail"])
-    g.add_edge("publish", END)
+    g.add_conditional_edges("publish", after_publish, ["human_review", "fail", END])
     g.add_edge("fail", END)
     return g.compile(checkpointer=checkpointer)
 

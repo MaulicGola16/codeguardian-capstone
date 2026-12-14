@@ -83,12 +83,14 @@ def create_app(orchestrator: Orchestrator | None = None, token: str | None = Non
         configure_logging()
         s = get_settings()
         from services.agents.gateway import gateway_from_settings
+        from services.pr_gate_agent.publisher import McpGitHub
 
         deps = Deps(
             agents=gateway_from_settings(s),
             memory=memory_from_settings(s),
             reports=LocalReportStore(s.report_dir),
             settings=s,
+            github=McpGitHub(s.github_mcp_url) if s.github_mcp_url else None,
         )
         async with async_sqlite_checkpointer(s.checkpoint_path) as saver:
             orch = Orchestrator(build_graph(deps, saver), deps)
@@ -154,10 +156,23 @@ def create_app(orchestrator: Orchestrator | None = None, token: str | None = Non
 
     @app.post("/scans/{scan_id}/review", status_code=status.HTTP_202_ACCEPTED, dependencies=auth)
     async def review_scan(scan_id: ScanId, req: ReviewRequest, o: Orch) -> dict:
+        allowed = {
+            r.strip().lower() for r in o.deps.settings.override_reviewers.split(",") if r.strip()
+        }
+        if req.action == "override" and req.reviewer.lower() not in allowed:
+            raise HTTPException(
+                status.HTTP_403_FORBIDDEN,
+                "reviewer is not allowed to override (OVERRIDE_REVIEWERS)",
+            )
         if not await o.review(scan_id, req.model_dump()):
             raise HTTPException(status.HTTP_409_CONFLICT, "scan is not waiting for a review")
         return {"scan_id": scan_id, "status": "running"}
 
+    from services.orchestrator import webhook
+
+    webhook.register(
+        app, orch, lambda: state["orch"].deps.settings, lambda: state["orch"].deps.github
+    )
     return app
 
 

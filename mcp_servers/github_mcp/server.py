@@ -90,5 +90,19 @@ def post_comment(owner: str, repo: str, number: int, body: str) -> dict:
     return client().post_comment(owner, repo, number, body)
 
 
+@mcp.tool()
+def create_commit_status(
+    owner: str, repo: str, sha: str, state: str, description: str, target_url: str | None = None
+) -> dict:
+    """Set the 'CodeGuardian AI' commit status (when check runs are not available)."""
+    return client().create_commit_status(owner, repo, sha, state, description, target_url)
+
+
+@mcp.tool()
+def get_auth_mode() -> dict:
+    """'app' (check runs and bot reviews) or 'token' (commit statuses)."""
+    return {"mode": client().auth_mode}
+
+
 if __name__ == "__main__":
     mcp.run(transport="streamable-http")

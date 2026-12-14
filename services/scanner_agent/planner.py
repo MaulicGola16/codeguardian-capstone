@@ -168,3 +168,26 @@ def group_files(selected: list[RankedFile], groups: int) -> list[list[RankedFile
         for r in files:
             min(buckets, key=len).append(r)
     return [b for b in buckets if b]
+
+
+_HUNK_FUNC = re.compile(r"^@@[^@]*@@\s*(?:async\s+)?def\s+([A-Za-z_]\w*)")
+_DEF_LINE = re.compile(r"^[+-]\s*(?:async\s+)?def\s+([A-Za-z_]\w*)\s*\(")
+_FILE_LINE = re.compile(r"^\+\+\+ b/(.+)$")
+
+
+def changed_functions(diff: str) -> dict[str, set[str]]:
+    """Python functions a unified diff touches, per file: functions defined or removed on
+    changed lines, and the function named in each hunk header (the one being edited)."""
+    out: dict[str, set[str]] = {}
+    current: str | None = None
+    for line in diff.splitlines():
+        m = _FILE_LINE.match(line)
+        if m:
+            current = m.group(1) if m.group(1).endswith(".py") else None
+            continue
+        if current is None:
+            continue
+        m = _HUNK_FUNC.match(line) or (_DEF_LINE.match(line) if line[:1] in "+-" else None)
+        if m and not m.group(1).startswith("__"):
+            out.setdefault(current, set()).add(m.group(1))
+    return out

@@ -40,6 +40,8 @@ class Orchestrator:
         pr: dict | None = None,
         fault: str | None = None,
         scan_id: str | None = None,
+        diff: str | None = None,
+        memory_repo: str | None = None,
     ) -> str:
         scan_id = scan_id or f"scan-{uuid.uuid4().hex[:12]}"
         state = {
@@ -50,6 +52,8 @@ class Orchestrator:
             "files": files,
             "pr": pr,
             "fault": fault,
+            "diff": diff,
+            "memory_repo": memory_repo or repo,
             "started_at": now(),
             "deadline": time.time() + self.deps.settings.scan_timeout_seconds,
             "status": "running",
@@ -72,6 +76,10 @@ class Orchestrator:
         task = self._tasks.get(scan_id)
         if task:
             await task
+
+    async def exists(self, scan_id: str) -> bool:
+        snap = await self.graph.aget_state(config_for(scan_id))
+        return bool(snap and snap.values)
 
     def running(self, scan_id: str) -> bool:
         task = self._tasks.get(scan_id)
@@ -106,6 +114,7 @@ class Orchestrator:
             "report_uri": v.get("report_uri"),
             "errors": v.get("errors", []),
             "trace": v.get("trace", []),
+            "pr": v.get("pr"),
         }
 
     async def review(self, scan_id: str, decision: dict) -> bool:

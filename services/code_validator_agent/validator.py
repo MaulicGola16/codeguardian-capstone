@@ -219,11 +219,15 @@ class CodeValidator:
         self._concurrency = concurrency
         self._judge = model.bind_tools([SubmitVerdicts], tool_choice=SUBMIT_TOOL)
 
-    async def validate(self, repo: str, findings: list[Finding]) -> ValidationResult:
+    async def validate(
+        self, repo: str, findings: list[Finding], *, memory_repo: str | None = None
+    ) -> ValidationResult:
+        """repo is the workspace to read code from; memory_repo (default: repo) is the
+        repository whose developer feedback applies, e.g. 'owner/name' for PR scans."""
         started = time.monotonic()
         result = ValidationResult(repo=repo, complete=True, validated=[])
         try:
-            feedback = self._feedback.entries(repo)
+            feedback = self._feedback.entries(memory_repo or repo)
         except Exception as exc:  # noqa: BLE001 - memory outage must not drop findings
             feedback = []
             result.complete = False

@@ -11,9 +11,9 @@ from typing import Protocol
 
 from common.config import Settings, get_settings
 from services.code_validator_agent.memory import FeedbackEntry
-from services.memory.models import FindingRecord, FindingStatus, RunRecord
+from services.memory.models import FindingRecord, FindingStatus, RunRecord, now
 
-CONTAINERS = ("findings", "feedback", "runs")
+CONTAINERS = ("findings", "feedback", "runs", "deliveries")
 PARTITION_KEY = "/repo"
 
 
@@ -24,6 +24,7 @@ class MemoryStore(Protocol):
     def upsert_findings(self, records: list[FindingRecord]) -> None: ...
     def save_run(self, run: RunRecord) -> None: ...
     def runs(self, repo: str) -> list[RunRecord]: ...
+    def seen_delivery(self, repo: str, delivery_id: str) -> bool: ...
 
 
 class InMemoryMemory:
@@ -31,6 +32,15 @@ class InMemoryMemory:
         self._feedback: dict[str, FeedbackEntry] = {}
         self._findings: dict[tuple[str, str], FindingRecord] = {}
         self._runs: dict[tuple[str, str], RunRecord] = {}
+        self._deliveries: set[tuple[str, str]] = set()
+
+    def seen_delivery(self, repo: str, delivery_id: str) -> bool:
+        """Record a webhook delivery; True if it was already recorded."""
+        key = (repo, delivery_id)
+        if key in self._deliveries:
+            return True
+        self._deliveries.add(key)
+        return False
 
     def entries(self, repo: str) -> list[FeedbackEntry]:
         return sorted(
@@ -129,6 +139,16 @@ class CosmosMemory:
 
     def save_run(self, run: RunRecord) -> None:
         self._c["runs"].upsert_item(run.model_dump(mode="json"))
+
+    def seen_delivery(self, repo: str, delivery_id: str) -> bool:
+        """Record a webhook delivery atomically; True if it was already recorded."""
+        from azure.cosmos.exceptions import CosmosResourceExistsError
+
+        try:
+            self._c["deliveries"].create_item({"id": delivery_id, "repo": repo, "at": now()})
+        except CosmosResourceExistsError:
+            return True
+        return False
 
     def runs(self, repo: str) -> list[RunRecord]:
         rows = self._query("runs", repo, "SELECT * FROM c WHERE c.repo = @repo")

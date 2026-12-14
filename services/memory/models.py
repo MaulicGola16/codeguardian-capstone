@@ -56,3 +56,5 @@ class RunRecord(BaseModel):
     fixed: int = 0
     report_id: str | None = None
     errors: list[str] = Field(default_factory=list)
+    pr: dict | None = None  # owner, repo, number, head_sha (PR scans)
+    decision: dict | None = None  # gate decision, including any reviewer override

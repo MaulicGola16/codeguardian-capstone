@@ -23,6 +23,9 @@ class ScanState(TypedDict, total=False):
     deadline: float  # epoch seconds: global time budget
     started_at: str
     fault: str | None  # test-only fault injection ("corrupt_report", "corrupt_report_once")
+    diff: str | None  # PR diff (neighbouring files that call changed functions are scanned)
+    memory_repo: str  # repository key for memory and feedback ('owner/name' for PRs)
+    scanned_files: list[str] | None  # files covered (PR: changed files plus neighbours)
 
     # prepare_repo
     file_inventory: list[str]

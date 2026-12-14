@@ -41,6 +41,10 @@ class Settings(BaseSettings):
     # Key Vault
     keyvault_url: str | None = None
 
+    # Pull request gate (Phase 10)
+    public_base_url: str | None = None  # where reports are reachable (links in PR reviews)
+    override_reviewers: str = ""  # comma-separated GitHub logins allowed to override a block
+
     # GitHub (secrets: never logged, never printed)
     webhook_secret: SecretStr | None = None
     github_app_id: str | None = None

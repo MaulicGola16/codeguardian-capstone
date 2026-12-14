@@ -46,6 +46,8 @@ def test_tool_lists_match_the_design():
         "run_all_analysers",
     }
     assert _tool_names(github_server) == {
+        "get_auth_mode",
+        "create_commit_status",
         "get_pr",
         "get_pr_files",
         "get_pr_diff",

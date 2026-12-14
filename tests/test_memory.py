@@ -151,6 +151,14 @@ class FakeContainer:
     def __init__(self):
         self.items: dict[tuple[str, str], dict] = {}
 
+    def create_item(self, body):
+        from azure.cosmos.exceptions import CosmosResourceExistsError
+
+        key = (body["repo"], body["id"])
+        if key in self.items:
+            raise CosmosResourceExistsError(message="exists")
+        self.items[key] = body
+
     def upsert_item(self, body):
         self.items[(body["repo"], body["id"])] = {**body, "_etag": "x", "_ts": 1}
 
@@ -184,7 +192,9 @@ class FakeCosmosClient:
 def test_cosmos_memory_round_trip():
     client = FakeCosmosClient()
     mem = CosmosMemory(client=client)
-    assert set(client.db.containers) == {"findings", "feedback", "runs"}
+    assert set(client.db.containers) == {"findings", "feedback", "runs", "deliveries"}
+    assert mem.seen_delivery("r", "delivery-1") is False
+    assert mem.seen_delivery("r", "delivery-1") is True  # duplicate webhook delivery
     record_scan(mem, "r", "run1", [A, B], complete=True)
     record_scan(mem, "r", "run2", [A], complete=True)
     assert {r.status for r in mem.findings("r")} == {FindingStatus.OPEN, FindingStatus.FIXED}

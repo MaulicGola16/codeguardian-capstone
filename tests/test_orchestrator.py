@@ -247,7 +247,8 @@ def test_pr_block_pauses_for_review_and_override_approves(tmp_path, make_finding
         scan_id, st = await run_scan(orch, mode="pr", files=["shop/db.py"])
         assert st["status"] == "awaiting_review" and st["next"] == ["human_review"]
         assert st["decision"]["decision"] == "block" and st["decision"]["blocking"] == ["SEM-1"]
-        assert reports.load(scan_id) is None  # not published while waiting
+        # the block is published first (visible on GitHub), then the run waits for a reviewer
+        assert reports.load(scan_id)["decision"]["decision"] == "block"
         ok = await orch.review(
             scan_id,
             {"action": "override", "reviewer": "lead", "reason": "false alarm in test fixture"},
@@ -417,8 +418,10 @@ def test_api_auth_and_unknown_ids(api):
     assert client.get("/scans/nope", headers=AUTH).status_code == 404
     assert client.get("/scans/..%2Fx", headers=AUTH).status_code == 404
     assert client.get("/scans/nope/report", headers=AUTH).status_code == 404
-    review = {"action": "override", "reviewer": "a", "reason": "why not"}
+    review = {"action": "keep_block", "reviewer": "a", "reason": "why not"}
     assert client.post("/scans/nope/review", headers=AUTH, json=review).status_code == 409
+    override = {"action": "override", "reviewer": "mallory", "reason": "let me merge"}
+    assert client.post("/scans/nope/review", headers=AUTH, json=override).status_code == 403
     assert client.get("/health").status_code == 200
 
 

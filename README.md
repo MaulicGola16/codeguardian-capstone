@@ -24,7 +24,7 @@ it, and plain code makes the merge decision.
 | 7 | Memory (Cosmos DB) | **Done**: findings history with new/existing/fixed, feedback API, suppression, LangGraph checkpointer; checkpoint in `evaluation/results/phase7/checkpoint.md` |
 | 8 | LangGraph orchestrator | **Done**: graph with parallel scan branches, report retry loop, human review, checkpointer and API; checkpoint in `evaluation/results/phase8/checkpoint.md` |
 | 9 | A2A services | **Done**: five agents as A2A services in Docker Compose, signed internal tokens, one correlation id across all hops, retry-once then fail closed; checkpoint in `evaluation/results/phase9/checkpoint.md` |
-| 10 | Pull request gate | Gate policy done; webhook not started |
+| 10 | Pull request gate | **Done**: signed webhook, PR-mode scan of changed and neighbouring files, check/status and review on GitHub, recorded override; checkpoint in `evaluation/results/phase10/checkpoint.md` |
 | 11-14 | Foundry/MAF, deployment, evaluation, demo | Evaluation scoring done |
 
 ## Repository layout
@@ -80,12 +80,15 @@ services/
     state.py              ScanState (section 4.8) with reducers for parallel branches
     service.py            runs graphs in the background; status from the checkpointer
     api.py                POST /scans, GET /scans/{id}, /report, /review
+    webhook.py            POST /webhooks/github: signature, events, dedupe, PR intake
+  pr_gate_agent/publisher.py  check run or commit status + review on GitHub, failures
   pr_gate_agent/policy.py deterministic approve / block decision (section 4.4)
 scripts/
   mcp_smoke_test.py       end-to-end check of the running MCP servers
   phase7_checkpoint.py    scans twice with a false-positive decision in between
   phase8_checkpoint.py    full scan, broken report and PR review through the API
   phase9_checkpoint.py    Compose run: trace across A2A agents, stopped-agent failure
+  phase10_checkpoint.py   two real PRs (SQL injection, docs) through the gate
 docker-compose.yml        local multi-service run
 evaluation/
   seeded_repo/            deliberately vulnerable test code (scan input only)
@@ -182,6 +185,36 @@ detail, no duplicates, well-formed CWE/OWASP ids (a missing reference is a warni
 LLM only judges whether each explanation matches the code, whether the fix is
 appropriate and whether the wording is clear. The result is approved, or a list of
 defects for the Report Generator. Results: `evaluation/results/phase6_results.md`.
+
+## Pull request gate (Phase 10)
+
+1. GitHub sends `pull_request` events to `POST /webhooks/github` (set the same
+   `WEBHOOK_SECRET` in GitHub and `.env`). The signature is checked before anything
+   else; only opened, synchronize and reopened events of non-draft PRs start a scan;
+   repeated deliveries and commits are ignored.
+2. The Orchestrator marks the PR as being scanned, fetches the changed files and the
+   diff through github-mcp, and runs the workflow in PR mode on the changed files plus
+   files that call functions the diff changed. If the branch moved since the event, the
+   scan fails closed.
+3. `pr-gate-agent` applies the policy (section 4.4) and posts the result:
+
+| Decision | GitHub App | Personal token |
+|---|---|---|
+| block | check run `CodeGuardian AI` failure, annotations on the lines, review REQUEST_CHANGES | commit status `CodeGuardian AI` failure, review REQUEST_CHANGES |
+| approve (with warnings) | check run success (warnings annotated), review APPROVE | commit status success, review APPROVE |
+| scan failed | check run failure, re-run required | status error, re-run required |
+
+   GitHub does not let anyone approve or request changes on their own pull request; such
+   reviews are posted as comments with the same text (the status still controls merging).
+4. A blocked PR waits for an optional override: `POST /scans/{id}/review` with
+   `{"action": "override", "reviewer": "<login in OVERRIDE_REVIEWERS>", "reason": ...}`
+   re-posts the result as approved and stores the override with the run in Cosmos DB.
+5. Turn on branch protection for `main` and require the `CodeGuardian AI` check, so the
+   merge button follows the gate.
+
+Authentication: `GITHUB_APP_ID` + `GITHUB_PRIVATE_KEY` (recommended: check runs, bot
+reviews) or `GITHUB_TOKEN` (fine-grained, the test repository only: Contents read, Pull
+requests read and write, Commit statuses read and write).
 
 ## A2A services (Phase 9)
 
