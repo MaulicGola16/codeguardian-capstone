@@ -1,0 +1,115 @@
+{
+ "report": "evaluation/results/phase6/report_scan2.json",
+ "original": {
+  "approved": false,
+  "defects": [
+   {
+    "check": "missing_reference",
+    "level": "warning",
+    "finding_id": "LLM-7c493f757040",
+    "message": "no CWE, OWASP or rule reference",
+    "source": "mechanical"
+   },
+   {
+    "check": "fix_inappropriate",
+    "level": "error",
+    "finding_id": "semgrep-f2c185793f",
+    "message": "Suggested fix uses 'name' instead of 'term' and does not include the LIKE pattern, so it is incorrect for this code.",
+    "source": "llm"
+   },
+   {
+    "check": "wording_unclear",
+    "level": "warning",
+    "finding_id": "ruff-da138dec82",
+    "message": "The suggested fix references a URL but does not provide a direct code fix. It would be clearer to explicitly show the recommended context manager usage in the suggested_fix.",
+    "source": "llm"
+   }
+  ],
+  "findings_checked": 21,
+  "llm_calls": 3
+ },
+ "corrupted": {
+  "approved": false,
+  "defects": [
+   {
+    "check": "missing_reference",
+    "level": "warning",
+    "finding_id": "LLM-7c493f757040",
+    "message": "no CWE, OWASP or rule reference",
+    "source": "mechanical"
+   },
+   {
+    "check": "duplicate_id",
+    "level": "error",
+    "finding_id": "ruff-7ae1db0899",
+    "message": "id used 2 times",
+    "source": "mechanical"
+   },
+   {
+    "check": "duplicate_finding",
+    "level": "error",
+    "finding_id": "ruff-7ae1db0899",
+    "message": "same rule, file, lines and evidence as ruff-7ae1db0899",
+    "source": "mechanical"
+   },
+   {
+    "check": "summary_mismatch",
+    "level": "error",
+    "finding_id": null,
+    "message": "summary total is 19, but the report lists 22",
+    "source": "mechanical"
+   },
+   {
+    "check": "summary_mismatch",
+    "level": "error",
+    "finding_id": null,
+    "message": "summary by_severity.info is 6, but the report lists 7",
+    "source": "mechanical"
+   },
+   {
+    "check": "summary_mismatch",
+    "level": "error",
+    "finding_id": null,
+    "message": "summary by_category.code_smell is 7, but the report lists 8",
+    "source": "mechanical"
+   },
+   {
+    "check": "path_not_found",
+    "level": "error",
+    "finding_id": "semgrep-59a29618b2",
+    "message": "shop/payments_v2.py does not exist",
+    "source": "mechanical"
+   },
+   {
+    "check": "line_out_of_range",
+    "level": "error",
+    "finding_id": "semgrep-f2c185793f",
+    "message": "lines 900-901 but shop/db.py has 45 lines",
+    "source": "mechanical"
+   },
+   {
+    "check": "fix_inappropriate",
+    "level": "error",
+    "finding_id": "ruff-da138dec82",
+    "message": "The suggested fix only provides a link and no actual code fix. It should show the fixed code using a context manager (with statement) to be actionable.",
+    "source": "llm"
+   },
+   {
+    "check": "wording_unclear",
+    "level": "warning",
+    "finding_id": "ruff-da138dec82",
+    "message": "The suggested fix only provides a link and no actual code fix. It should show the fixed code using a context manager (with statement) to be actionable.",
+    "source": "llm"
+   }
+  ],
+  "findings_checked": 22,
+  "llm_calls": 3
+ },
+ "corruption_caught": [
+  "duplicate_id",
+  "line_out_of_range",
+  "path_not_found",
+  "summary_mismatch"
+ ],
+ "corruption_missed": []
+}

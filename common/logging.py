@@ -10,12 +10,13 @@ import json
 import logging
 import re
 import sys
+from collections.abc import Callable
 from contextvars import ContextVar
 from datetime import UTC, datetime
 
 scan_id_var: ContextVar[str | None] = ContextVar("scan_id", default=None)
 
-_SECRET_PATTERNS: list[tuple[re.Pattern[str], str]] = [
+_SECRET_PATTERNS: list[tuple[re.Pattern[str], str | Callable[[re.Match[str]], str]]] = [
     (
         re.compile(
             r"-----BEGIN [A-Z ]*PRIVATE KEY-----.*?-----END [A-Z ]*PRIVATE KEY-----", re.DOTALL
@@ -27,11 +28,16 @@ _SECRET_PATTERNS: list[tuple[re.Pattern[str], str]] = [
     (re.compile(r"\bAKIA[0-9A-Z]{16}\b"), "AKIA****"),
     (re.compile(r"(?i)(\bbearer\s+)[A-Za-z0-9._~+/-]+=*"), r"\1****"),
     (
+        # name = "value" / name: value. An unquoted value is masked only when it does not
+        # look like code (os.environ[...], get_token(), settings.key stay readable).
         re.compile(
             r"(?i)((?:password|passwd|pwd|secret|api[_-]?key|token)\w*\s*[=:]\s*)"
-            r"(['\"]?)[^'\"\s,;]+\2"
+            r"(?:(['\"])[^'\"\s]+\2"
+            r"|(?!(?-i:[a-z_][a-z0-9_]{0,30}\.[a-z_]))[^'\"\s,;()\[\]{}]+(?![\w(\[.{]))"
         ),
-        r"\1\2****\2",
+        lambda m: (
+            f"{m.group(1)}{m.group(2)}****{m.group(2)}" if m.group(2) else f"{m.group(1)}****"
+        ),
     ),
 ]
 

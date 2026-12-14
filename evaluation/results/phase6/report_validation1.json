@@ -1,0 +1,122 @@
+{
+ "report": "evaluation/results/phase6/report_scan1.json",
+ "original": {
+  "approved": false,
+  "defects": [
+   {
+    "check": "missing_reference",
+    "level": "warning",
+    "finding_id": "LLM-1f6324f9e4a9",
+    "message": "no CWE, OWASP or rule reference",
+    "source": "mechanical"
+   },
+   {
+    "check": "fix_inappropriate",
+    "level": "error",
+    "finding_id": "semgrep-f2c185793f",
+    "message": "Suggested fix uses 'name' instead of 'term' and does not include the LIKE pattern; fix is incorrect for this code.",
+    "source": "llm"
+   },
+   {
+    "check": "wording_unclear",
+    "level": "warning",
+    "finding_id": "ruff-da138dec82",
+    "message": "The suggested fix is appropriate but the wording could be clearer by explicitly stating to use a context manager (with statement) to open the file and close it automatically.",
+    "source": "llm"
+   }
+  ],
+  "findings_checked": 20,
+  "llm_calls": 3
+ },
+ "corrupted": {
+  "approved": false,
+  "defects": [
+   {
+    "check": "missing_reference",
+    "level": "warning",
+    "finding_id": "LLM-1f6324f9e4a9",
+    "message": "no CWE, OWASP or rule reference",
+    "source": "mechanical"
+   },
+   {
+    "check": "duplicate_id",
+    "level": "error",
+    "finding_id": "ruff-7ae1db0899",
+    "message": "id used 2 times",
+    "source": "mechanical"
+   },
+   {
+    "check": "duplicate_finding",
+    "level": "error",
+    "finding_id": "ruff-7ae1db0899",
+    "message": "same rule, file, lines and evidence as ruff-7ae1db0899",
+    "source": "mechanical"
+   },
+   {
+    "check": "summary_mismatch",
+    "level": "error",
+    "finding_id": null,
+    "message": "summary total is 18, but the report lists 21",
+    "source": "mechanical"
+   },
+   {
+    "check": "summary_mismatch",
+    "level": "error",
+    "finding_id": null,
+    "message": "summary by_severity.info is 2, but the report lists 3",
+    "source": "mechanical"
+   },
+   {
+    "check": "summary_mismatch",
+    "level": "error",
+    "finding_id": null,
+    "message": "summary by_category.code_smell is 7, but the report lists 8",
+    "source": "mechanical"
+   },
+   {
+    "check": "path_not_found",
+    "level": "error",
+    "finding_id": "semgrep-59a29618b2",
+    "message": "shop/payments_v2.py does not exist",
+    "source": "mechanical"
+   },
+   {
+    "check": "line_out_of_range",
+    "level": "error",
+    "finding_id": "semgrep-f2c185793f",
+    "message": "lines 900-901 but shop/db.py has 45 lines",
+    "source": "mechanical"
+   },
+   {
+    "check": "fix_inappropriate",
+    "level": "error",
+    "finding_id": "bandit-6acac250ee",
+    "message": "Suggested fix is a link only, no direct fix. It should suggest a specific safer hashing method or library to use instead of MD5.",
+    "source": "llm"
+   },
+   {
+    "check": "fix_inappropriate",
+    "level": "error",
+    "finding_id": "ruff-da138dec82",
+    "message": "The suggested fix only provides a link and no actual code fix. It should show the proper context manager usage, e.g. with open(path) as f: ... to be actionable.",
+    "source": "llm"
+   },
+   {
+    "check": "wording_unclear",
+    "level": "warning",
+    "finding_id": "ruff-da138dec82",
+    "message": "The suggested fix only provides a link and no actual code fix. It should show the proper context manager usage, e.g. with open(path) as f: ... to be actionable.",
+    "source": "llm"
+   }
+  ],
+  "findings_checked": 21,
+  "llm_calls": 3
+ },
+ "corruption_caught": [
+  "duplicate_id",
+  "line_out_of_range",
+  "path_not_found",
+  "summary_mismatch"
+ ],
+ "corruption_missed": []
+}

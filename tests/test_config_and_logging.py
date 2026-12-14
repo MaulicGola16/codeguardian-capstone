@@ -39,6 +39,20 @@ def test_mask_secrets_hides_common_credentials():
         assert secret not in masked
 
 
+def test_mask_secrets_keeps_code_that_reads_secrets():
+    for code in (
+        'DB_PASSWORD = os.environ["DB_PASSWORD"]',
+        "api_key = get_api_key()",
+        "token = settings.github_token",
+        "password=hash_password(raw)",
+    ):
+        assert mask_secrets(code) == code
+    assert mask_secrets("password=hunter2, user=bob") == "password=****, user=bob"
+    assert mask_secrets("API_KEY = 'abc123'") == "API_KEY = '****'"
+    jwt = "eyJhbGciOiJIUzI1NiJ9xyzxyzxyzxyzxyz.eyJzdWIiOiIxMjM0NTY3ODkwIn0abc.sig"
+    assert jwt not in mask_secrets(f"token={jwt}")
+
+
 def test_mask_secrets_leaves_normal_text_alone():
     text = "Scanned 12 files in 3.2s; 2 critical findings"
     assert mask_secrets(text) == text

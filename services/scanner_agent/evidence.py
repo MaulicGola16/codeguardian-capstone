@@ -13,6 +13,7 @@ from dataclasses import dataclass
 
 from pydantic import ValidationError
 
+from common.logging import mask_secrets
 from common.models import Category, Finding, Severity
 from services.scanner_agent.prompts import CandidateFinding
 
@@ -131,7 +132,7 @@ def to_finding(
             file_path=file_path,
             start_line=start,
             end_line=end,
-            evidence="\n".join(file_lines[start - 1 : end]),
+            evidence=mask_secrets("\n".join(file_lines[start - 1 : end])),
             explanation=explanation or candidate.title,
             rule_id=None,
             cwe=cwe,

@@ -144,6 +144,10 @@ class McpToolbox:
             "search_code", {"repo": repo, "query": query, "regex": regex, "max_results": 30}
         )
 
+    async def file_info(self, repo: str, path: str) -> dict:
+        """sha256, size and line count of a file (raises ToolError if it does not exist)."""
+        return await self.call("get_file_hash", {"repo": repo, "path": path})
+
     async def run_all_analysers(self, repo: str) -> dict:
         return await self.call("run_all_analysers", {"repo": repo})
 

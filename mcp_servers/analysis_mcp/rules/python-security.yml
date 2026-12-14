@@ -112,7 +112,10 @@ rules:
       cwe: ["CWE-798: Use of Hard-coded Credentials"]
       owasp: ["A07:2021 - Identification and Authentication Failures"]
       category: security
-      fix: 'DB_PASSWORD = os.environ["DB_PASSWORD"]'
+      fix: >-
+        Remove the literal, read the value at runtime from Key Vault or an environment
+        variable (for example API_KEY = os.environ["API_KEY"]), and rotate the exposed
+        secret because it stays in git history.
     patterns:
       - pattern: $NAME = "$VALUE"
       - metavariable-regex:

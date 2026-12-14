@@ -20,7 +20,8 @@ it, and plain code makes the merge decision.
 | 3 | MCP servers (repo, analysis, GitHub) | **Done**: static baseline 17/24 defects, 9/9 vulnerabilities, 0 false positives |
 | 4 | RAG knowledge base | **Done**: 106 chunks in Azure AI Search, retrieval test 10/10 (target 9/10) |
 | 5 | Scanner agent (LangChain + MCP + RAG) | **Done**: 9/9 vulnerabilities every run; mean 19.7/24 defects, 0.7 false positives over 3 runs |
-| 6-7 | Validation agents, memory | Not started |
+| 6 | Validation agents | **Done**: 0 false positives after validation in 6/6 runs, no real defects lost; 7/7 planted bad candidates handled; corrupted report caught 4/4 every run |
+| 7 | Memory (Cosmos DB) | Not started |
 | 8-9 | LangGraph orchestration, A2A services | Not started |
 | 10 | Pull request gate | Gate policy done; webhook not started |
 | 11-14 | Foundry/MAF, deployment, evaluation, demo | Evaluation scoring done |
@@ -30,6 +31,7 @@ it, and plain code makes the merge decision.
 ```
 common/                   shared package used by every service
   models.py               Finding schema, severity, fingerprint
+  report.py               JSON report draft and its summary counts
   config.py               settings from environment / .env (Appendix B)
   logging.py              JSON logs with secret masking and scan_id
 mcp_servers/               tools for agents, one container each (section 4.7)
@@ -54,6 +56,12 @@ services/
     merge.py              static + LLM merge without double counting
     planner.py            source-file filter and risk ranking
     toolbox.py            MCP tools via langchain-mcp-adapters, RAG tool, call/time budget
+  code_validator_agent/   Code Validation Agent (Phase 6A)
+    validator.py          evidence check, feedback memory, LLM verdicts, decision rules
+    memory.py             developer feedback (false positive / accepted risk); Cosmos in Phase 7
+  report_validator_agent/ Report Validation Agent draft (Phase 6B)
+    checks.py             mechanical checklist in plain Python
+    agent.py              LLM judgement checks (explanation, fix, wording)
   pr_gate_agent/policy.py deterministic approve / block decision (section 4.4)
 scripts/
   mcp_smoke_test.py       end-to-end check of the running MCP servers
@@ -63,6 +71,7 @@ evaluation/
   ground_truth.csv        every planted defect: file, line, category, severity, CWE
   evaluate.py             precision, recall and F1 against the ground truth
   rag_questions.csv       10 retrieval test questions with expected sources
+  validator_challenge.json  planted bad candidates the Code Validation Agent must reject
   rag_eval.py             retrieval checkpoint; results in results/rag_retrieval_results.csv
   results/                evaluation sheets and raw scanner output (scanner_baseline.md)
 tests/                    pytest suite
@@ -124,6 +133,34 @@ corrected to where it is). Limits: `MAX_FILES`, `MAX_LLM_FILES`, `MAX_TOKENS_PER
 `MAX_TOOL_CALLS`, `MAX_TOOL_ROUNDS_PER_FILE`, `SCAN_TIMEOUT_SECONDS`. A run that hits a
 limit or loses a tool is marked `complete=false`, which the PR gate treats as a failure.
 Results: [`evaluation/results/scanner_baseline.md`](evaluation/results/scanner_baseline.md).
+
+## Validation agents (Phase 6)
+
+```powershell
+# validate a scanner run, score before/after, and write a report draft
+python -m services.code_validator_agent --scan evaluation/results/phase6/scan1.json `
+    --local seeded_repo --repo-id seeded --score
+# check the report draft, plus a deliberately corrupted copy
+python -m services.report_validator_agent --report evaluation/results/phase6/report_scan1.json `
+    --local seeded_repo --repo-id seeded --corrupt
+```
+
+**Code Validation Agent.** For each candidate it reads 30-60 lines around the finding
+through repo-mcp and rejects it if the evidence is not at the reported lines; suppresses
+it if developer feedback marked the same fingerprint (or rule and path pattern) as a
+false positive or accepted risk; then asks the LLM, per file, whether each finding is
+real, reachable and unmitigated, with severity, confidence and a justification. Plain
+code applies the decision: false positives and confidence below 0.5 are rejected, a
+severity moves at most one level unless a mitigation was found, a vulnerability keeps
+its category, code smells stay at most minor. If judgement fails for a file, its findings
+stay unvalidated and the run is incomplete, so the gate fails closed.
+
+**Report Validation Agent (draft).** Mechanical checks in Python: required fields, paths
+exist, lines within the file, evidence at the cited lines, summary counts equal the
+detail, no duplicates, well-formed CWE/OWASP ids (a missing reference is a warning). The
+LLM only judges whether each explanation matches the code, whether the fix is
+appropriate and whether the wording is clear. The result is approved, or a list of
+defects for the Report Generator. Results: `evaluation/results/phase6_results.md`.
 
 ## Running the MCP servers (Phase 3)
 

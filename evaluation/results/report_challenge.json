@@ -1,0 +1,61 @@
+{
+ "report_id": "rpt-63d8a9e39e7a",
+ "repo": "seeded",
+ "generated_at": "2026-12-14T09:58:42+00:00",
+ "scan_complete": true,
+ "summary": {
+  "total": 2,
+  "by_severity": {
+   "critical": 1,
+   "major": 1,
+   "minor": 0,
+   "info": 0
+  },
+  "by_category": {
+   "vulnerability": 1,
+   "bug": 1,
+   "code_smell": 0,
+   "error": 0
+  },
+  "blocking": 2
+ },
+ "findings": [
+  {
+   "id": "CH-06",
+   "category": "vulnerability",
+   "severity": "critical",
+   "title": "SQL injection in search_products",
+   "file_path": "shop/db.py",
+   "start_line": 30,
+   "end_line": 30,
+   "evidence": "        cursor.execute(f\"SELECT id, name, price FROM products WHERE name LIKE '%{term}%'\")",
+   "explanation": "The search term is formatted into the SQL string.\n\nValidation (confirmed, confidence 1.00, reachable): Line 30 uses f-string interpolation with untrusted term directly in SQL, enabling SQL injection.",
+   "rule_id": "cg-python-sql-injection",
+   "cwe": "CWE-89",
+   "owasp": null,
+   "suggested_fix": "cursor.execute('... LIKE ?', (f'%{term}%',))",
+   "source": "semgrep",
+   "confidence": 1.0,
+   "validated": true
+  },
+  {
+   "id": "CH-07",
+   "category": "bug",
+   "severity": "major",
+   "title": "Connection never closed in count_orders",
+   "file_path": "shop/db.py",
+   "start_line": 37,
+   "end_line": 37,
+   "evidence": "    conn = get_connection()",
+   "explanation": "The connection opened here is never closed.\n\nValidation (confirmed, confidence 1.00, reachable): Line 37 opens connection but no close call or context manager is used, causing resource leak.",
+   "rule_id": null,
+   "cwe": "CWE-404",
+   "owasp": null,
+   "suggested_fix": "Use contextlib.closing or a with block.",
+   "source": "llm",
+   "confidence": 1.0,
+   "validated": true
+  }
+ ],
+ "suppressed": []
+}
