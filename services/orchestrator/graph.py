@@ -63,7 +63,7 @@ class Deps:
 
     def report_url(self, scan_id: str) -> str | None:
         base = (self.settings.public_base_url or "").rstrip("/")
-        return f"{base}/scans/{scan_id}/report" if base else None
+        return f"{base}/ui/#/scan/{scan_id}" if base else None
 
 
 def findings(items: list[dict] | None) -> list[Finding]:

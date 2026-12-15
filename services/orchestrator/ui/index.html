@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CodeGuardian AI</title>
+<link rel="stylesheet" href="/ui/app.css">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%231d4ed8'/%3E%3Cpath d='M16 6l8 3v6c0 5-3.4 8.6-8 11-4.6-2.4-8-6-8-11V9z' fill='%23fff'/%3E%3C/svg%3E">
+</head>
+<body>
+<div class="shell">
+  <aside class="side">
+    <a class="brand" href="#/dashboard">
+      <span class="logo" aria-hidden="true">
+        <svg viewBox="0 0 24 24" width="20" height="20"><path d="M12 2.5l7.5 2.8v5.6c0 4.7-3.2 8.2-7.5 10.6-4.3-2.4-7.5-5.9-7.5-10.6V5.3z" fill="#fff"/><path d="M8.5 12.2l2.4 2.4 4.6-4.8" stroke="#1d4ed8" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </span>
+      <span><b>CodeGuardian <i>AI</i></b><small>PR security gate</small></span>
+    </a>
+    <nav id="nav">
+      <a href="#/dashboard" data-view="dashboard"><span class="ic">▦</span>Dashboard</a>
+      <a href="#/new" data-view="new"><span class="ic">◎</span>New scan</a>
+      <a href="#/scans" data-view="scans"><span class="ic">▤</span>Reports</a>
+      <a href="#/prs" data-view="prs"><span class="ic">⑂</span>Pull requests</a>
+      <a href="#/agents" data-view="agents"><span class="ic">◈</span>Agents</a>
+      <a href="#/memory" data-view="memory"><span class="ic">◷</span>Memory</a>
+      <a href="#/evaluation" data-view="evaluation"><span class="ic">△</span>Evaluation</a>
+    </nav>
+    <div class="side-foot">Agentic code review · LangGraph · A2A · MCP · RAG</div>
+  </aside>
+
+  <div class="main">
+    <header class="top">
+      <div class="crumb" id="crumb">Dashboard</div>
+      <div class="top-right">
+        <span class="chip" id="env-chip" title="Where the agents run">…</span>
+        <span class="chip" id="model-chip">…</span>
+        <button class="icon-btn" id="token-btn" title="API token">⚙</button>
+      </div>
+    </header>
+    <main id="view" aria-live="polite"></main>
+  </div>
+</div>
+
+<div class="modal" id="modal" hidden>
+  <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+    <h3 id="modal-title"></h3>
+    <div id="modal-body"></div>
+    <div class="modal-actions">
+      <button class="btn ghost" id="modal-cancel">Cancel</button>
+      <button class="btn primary" id="modal-ok">OK</button>
+    </div>
+  </div>
+</div>
+<div class="toast" id="toast" hidden></div>
+<script src="/ui/app.js"></script>
+</body>
+</html>

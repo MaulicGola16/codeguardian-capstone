@@ -363,7 +363,7 @@ docker compose ps                   <span class="c"># wait until every line says
 <figure><img class="bare" src="img/term_compose_ps.png" alt="docker compose ps"><figcaption>Figure 7. What healthy looks like: nine services, three MCP servers on 8101-8103, the orchestrator on 8000.</figcaption></figure>
 
 <h2>Step 3. Check that the local system works</h2>
-<pre class="cmd">python -m pytest                    <span class="c"># 374 tests, ~20 s, no Azure calls</span>
+<pre class="cmd">python -m pytest                    <span class="c"># 377 tests, ~20 s, no Azure calls</span>
 python scripts/mcp_smoke_test.py    <span class="c"># MCP tools + all five analysers on the seeded repo</span></pre>
 <figure><img class="bare" src="img/term_tests.png" alt="tests" style="width:150mm"><figcaption>Figure 8. Tests and lint.</figcaption></figure>
 <figure><img class="bare" src="img/term_smoke.png" alt="smoke test" style="width:165mm"><figcaption>Figure 9. MCP smoke test: tools listed, path traversal blocked, all five analysers ok, 17/24 static baseline.</figcaption></figure>
@@ -405,7 +405,7 @@ rm .env                                            <span class="c"># never leave
 <li>Azure <code>/health</code> returns <code>{"status":"ok"}</code></li>
 <li>Agents warmed up (min replicas 1) if you will show live PRs</li>
 <li>Workbook has data (2-3 PR scans in the last hours)</li>
-<li>Tabs open: GitHub PRs, App Insights workbook, Log Analytics, architecture page, evaluation sheet</li>
+<li>Tabs open: the demo UI (<code>http://localhost:8000</code>), GitHub PRs, App Insights workbook, Log Analytics, architecture page</li>
 </ul>
 </section>
 
@@ -428,6 +428,27 @@ rm .env                                            <span class="c"># never leave
 </svg>
 <figcaption>Figure 12. Running order. Full script with fallbacks: <code>docs/demo-script.md</code>.</figcaption>
 </figure>
+
+<h2>Present from the demo UI</h2>
+<p>The orchestrator serves a web UI, so every part of the demo can be shown in one browser window instead of a terminal. Open <code>http://localhost:8000</code> (Docker Compose) or the orchestrator's Azure URL after a redeploy, and enter <code>ORCHESTRATOR_API_TOKEN</code> when asked (it stays in that browser tab only).</p>
+<table>
+<tr><th style="width:24%">Demo part</th><th>Where in the UI</th></tr>
+<tr><td>1 Full scan + report</td><td><b>New scan</b> → preset <i>Seeded demo repo</i> → Start. The scan page lights up each pipeline step; the <b>Report</b> tab shows the full HTML report.</td></tr>
+<tr><td>2-3 Blocked / approved PR</td><td>Open the PR on GitHub as before; then <b>Pull requests</b> lists it with the gate decision, and a blocked PR has the <b>override / keep block</b> panel.</td></tr>
+<tr><td>4 Memory</td><td>Scan → <b>Findings</b> → <i>Mark false positive</i> → <i>Re-scan now</i>: the finding moves to "Suppressed by developer feedback".</td></tr>
+<tr><td>5 A2A trace</td><td>Scan → <b>Overview</b>: one correlation id, a bar per agent hop with time and tokens.</td></tr>
+<tr><td>6 Cost</td><td>The tiles on every scan (tokens, estimated cost); <b>Evaluation</b> for the results; the Azure workbook for trends.</td></tr>
+</table>
+</section>
+<section>
+<figure><img src="img/ui_dashboard.png" alt="UI dashboard"><figcaption>Figure 12a. Dashboard: totals, recent scans, the pipeline. Header shows the model, prompt version and RAG setting the server uses.</figcaption></figure>
+<figure><img src="img/ui_scan_overview.png" alt="UI scan overview"><figcaption>Figure 12b. A finished scan: findings, blocking kind, tokens, estimated cost; A2A trace with time per hop; every pipeline step ticked with its duration. (Captured on a test server where agents run in-process, so "via local"; on Compose and Azure it says "a2a".)</figcaption></figure>
+</section>
+<section>
+<figure><img src="img/ui_findings_suppressed.png" alt="UI findings with suppression"><figcaption>Figure 12c. After <i>Mark false positive</i> and <i>Re-scan now</i>: the other findings are recognised as <b>existing</b>, and the marked one is listed under <b>Suppressed by developer feedback</b>.</figcaption></figure>
+<figure><img src="img/ui_new_scan.png" alt="UI new scan"><figcaption>Figure 12d. New scan: full repository or selected files (PR mode), presets for the seeded demo repo and the demo PR repo.</figcaption></figure>
+</section>
+<section>
 
 <div class="step"><div class="num">0</div><div><b>Intro (2 min).</b> First start the full scan so it runs while you talk:
 <pre class="cmd">python scripts/demo.py scan --repo-id demo-seeded</pre>
@@ -593,7 +614,7 @@ az keyvault purge -n kv-codeguard-maulic       <span class="c"># only if you wil
 <tr><td><code>.venv\Scripts\Activate.ps1</code></td><td>Use the project's Python</td></tr>
 <tr><td><code>docker compose up -d [--build]</code></td><td>Start (and rebuild) the 9 services locally</td></tr>
 <tr><td><code>docker compose ps</code> / <code>logs &lt;svc&gt;</code></td><td>Health / logs of a service</td></tr>
-<tr><td><code>python -m pytest</code></td><td>All 374 tests</td></tr>
+<tr><td><code>python -m pytest</code></td><td>All 377 tests</td></tr>
 <tr><td><code>python scripts/mcp_smoke_test.py</code></td><td>MCP tools and analysers on the seeded repo</td></tr>
 <tr><td><code>python scripts/demo.py scan [--files …]</code></td><td>Full (or partial) scan, saves and opens the HTML report</td></tr>
 <tr><td><code>python scripts/demo.py suppress --finding ID --reason …</code></td><td>Record a false positive in memory</td></tr>

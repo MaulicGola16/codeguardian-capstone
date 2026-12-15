@@ -462,7 +462,7 @@ def test_blocked_pr_is_posted_then_override_is_recorded(tmp_path, make_finding):
         assert st["status"] == "awaiting_review"
         assert gh.last("update_check_run")["conclusion"] == "failure"
         assert gh.last("submit_review")["event"] == "REQUEST_CHANGES"
-        assert "https://cg.example/scans/" in gh.last("submit_review")["body"]
+        assert "https://cg.example/ui/#/scan/" in gh.last("submit_review")["body"]
         await orch.review(
             scan_id,
             {"action": "override", "reviewer": "lead", "reason": "risk accepted for the release"},

@@ -444,3 +444,60 @@ def test_api_refuses_local_sources_by_default(tmp_path, make_finding, monkeypatc
             json={"local": "seeded_repo", "repo_id": "seeded"},
         )
     assert r.status_code == 403
+
+
+# ---------------------------------------------------------------- demo UI (Phase 14)
+
+
+def _finished_scan(client) -> str:
+    r = client.post("/scans", headers=AUTH, json={"local": "seeded_repo", "repo_id": "seeded"})
+    scan_id = r.json()["scan_id"]
+    for _ in range(200):
+        if client.get(f"/scans/{scan_id}", headers=AUTH).json()["status"] in {
+            "completed",
+            "failed",
+        }:
+            break
+        time.sleep(0.02)
+    return scan_id
+
+
+def test_ui_is_served_with_a_strict_csp(api):
+    client, _ = api
+    page = client.get("/ui/")
+    assert page.status_code == 200 and "CodeGuardian" in page.text
+    csp = page.headers["content-security-policy"]
+    assert "script-src 'self'" in csp and "frame-ancestors 'none'" in csp
+    assert client.get("/ui/app.js").headers["content-type"].startswith("text/javascript")
+    assert client.get("/ui/app.css").status_code == 200
+    assert client.get("/ui/secrets.env").status_code == 404
+    assert client.get("/ui/..%2Fapi.py").status_code == 404
+    assert client.get("/", follow_redirects=False).headers["location"] == "/ui/"
+
+
+def test_info_and_scan_list(api):
+    client, _ = api
+    assert client.get("/info").status_code == 401
+    info = client.get("/info", headers=AUTH).json()
+    assert info["allow_local"] is True and info["gate_scope"] in {"changed", "all"}
+    scan_id = _finished_scan(client)
+    assert client.get("/scans").status_code == 401
+    scans = client.get("/scans?limit=5", headers=AUTH).json()["scans"]
+    assert scans[0]["scan_id"] == scan_id and scans[0]["status"] == "completed"
+    assert scans[0]["summary"]["total"] == 1
+
+
+def test_feedback_from_a_scan_is_recorded_in_memory(api):
+    client, _ = api
+    scan_id = _finished_scan(client)
+    finding_id = client.get(f"/scans/{scan_id}/report", headers=AUTH).json()["findings"][0]["id"]
+    body = {"finding_id": finding_id, "decision": "false_positive", "reason": "demo", "user": "me"}
+    assert client.post(f"/scans/{scan_id}/feedback", json=body).status_code == 401
+    r = client.post(f"/scans/{scan_id}/feedback", headers=AUTH, json=body)
+    assert r.status_code == 201 and r.json()["fingerprint"]
+    listed = client.get("/memory/feedback?repo=seeded", headers=AUTH).json()["feedback"]
+    assert [e["reason"] for e in listed] == ["demo"]
+    missing = {**body, "finding_id": "nope"}
+    assert client.post(f"/scans/{scan_id}/feedback", headers=AUTH, json=missing).status_code == 404
+    bad = {**body, "decision": "delete_everything"}
+    assert client.post(f"/scans/{scan_id}/feedback", headers=AUTH, json=bad).status_code == 422

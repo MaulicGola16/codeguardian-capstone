@@ -6,6 +6,12 @@
     GET  /scans/{id}            status, current step, summary, decision, errors
     GET  /scans/{id}/report     the published report
     POST /scans/{id}/review     resume a blocked PR scan with a reviewer decision
+    GET  /scans                 the latest scans (newest first)
+    GET  /scans/{id}/report.html  the report as a page
+    POST /scans/{id}/feedback   mark a finding of that scan as false positive / accepted risk
+    GET  /memory/feedback       developer decisions recorded for a repository
+    GET  /info                  what this server allows (local sources, gate scope, model)
+    GET  /ui                    the demo UI (static page; it asks for the API token)
     GET  /health
 
 Set ORCHESTRATOR_API_TOKEN to require ``Authorization: Bearer <token>``. Scanning a
@@ -20,8 +26,8 @@ import re
 from contextlib import asynccontextmanager
 from typing import Annotated, Literal
 
-from fastapi import Depends, FastAPI, Header, HTTPException, status
-from fastapi.responses import HTMLResponse
+from fastapi import Depends, FastAPI, Header, HTTPException, Query, status
+from fastapi.responses import FileResponse, HTMLResponse, RedirectResponse
 from pydantic import BaseModel, Field, model_validator
 
 from common.config import get_settings
@@ -57,6 +63,22 @@ class ScanRequest(BaseModel):
         if self.mode == "pr" and not self.files:
             raise ValueError("PR mode needs the changed files")
         return self
+
+
+class FeedbackRequest(BaseModel):
+    finding_id: str = Field(min_length=1, max_length=120)
+    decision: Literal["false_positive", "accepted_risk"]
+    reason: str = Field(min_length=3, max_length=1000)
+    user: str = Field(min_length=1, max_length=100)
+
+
+UI_DIR = os.path.join(os.path.dirname(__file__), "ui")
+UI_FILES = {"app.js": "text/javascript", "app.css": "text/css"}
+UI_CSP = (
+    "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; "
+    "img-src 'self' data:; frame-src 'self' blob:; connect-src 'self'; "
+    "frame-ancestors 'none'; base-uri 'none'; form-action 'none'"
+)
 
 
 class ReviewRequest(BaseModel):
@@ -127,6 +149,54 @@ def create_app(orchestrator: Orchestrator | None = None, token: str | None = Non
     def health() -> dict:
         return {"status": "ok"}
 
+    # ------------------------------------------------------------- demo UI (Phase 14)
+
+    @app.get("/", include_in_schema=False)
+    def root() -> RedirectResponse:
+        return RedirectResponse("/ui/")
+
+    @app.get("/ui", include_in_schema=False)
+    def ui_redirect() -> RedirectResponse:
+        return RedirectResponse("/ui/")
+
+    @app.get("/ui/", include_in_schema=False)
+    def ui_page() -> FileResponse:
+        """Static page: holds no data; it calls the API with the token the user enters."""
+        return FileResponse(
+            os.path.join(UI_DIR, "index.html"),
+            media_type="text/html",
+            headers={"Content-Security-Policy": UI_CSP, "Cache-Control": "no-cache"},
+        )
+
+    @app.get("/ui/{name}", include_in_schema=False)
+    def ui_asset(name: str) -> FileResponse:
+        if name not in UI_FILES:
+            raise HTTPException(status.HTTP_404_NOT_FOUND, "not found")
+        return FileResponse(
+            os.path.join(UI_DIR, name),
+            media_type=UI_FILES[name],
+            headers={"Cache-Control": "no-cache"},
+        )
+
+    @app.get("/info", dependencies=auth)
+    def info(o: Orch) -> dict:
+        s = o.deps.settings
+        return {
+            "allow_local": os.environ.get("ORCHESTRATOR_ALLOW_LOCAL") == "1",
+            "gate_scope": s.gate_scope,
+            "model": s.chat_deployment,
+            "scanner_prompt_version": s.scanner_prompt_version,
+            "rag_top_k": s.rag_top_k,
+            "scan_groups": s.scan_groups,
+            "max_tokens_per_scan": s.max_tokens_per_scan,
+            "agents_via": o.deps.agents.mode,
+            "override_reviewers": [r.strip() for r in s.override_reviewers.split(",") if r.strip()],
+        }
+
+    @app.get("/scans", dependencies=auth)
+    async def list_scans(o: Orch, limit: Annotated[int, Query(ge=1, le=100)] = 30) -> dict:
+        return {"scans": await o.recent(limit)}
+
     @app.post("/scans", status_code=status.HTTP_202_ACCEPTED, dependencies=auth)
     async def start_scan(req: ScanRequest, o: Orch) -> dict:
         if req.local and os.environ.get("ORCHESTRATOR_ALLOW_LOCAL") != "1":
@@ -170,6 +240,39 @@ def create_app(orchestrator: Orchestrator | None = None, token: str | None = Non
             render_html(report),
             headers={"Content-Security-Policy": "default-src 'none'; style-src 'unsafe-inline'"},
         )
+
+    @app.post("/scans/{scan_id}/feedback", status_code=status.HTTP_201_CREATED, dependencies=auth)
+    async def add_feedback(scan_id: ScanId, req: FeedbackRequest, o: Orch) -> dict:
+        """Record a developer decision for one finding of this scan (memory, Phase 7): the
+        next scan of the same repository lists it as suppressed."""
+        from services.code_validator_agent.memory import FeedbackDecision, FeedbackEntry
+
+        info = await o.status(scan_id)
+        if info is None:
+            raise HTTPException(status.HTTP_404_NOT_FOUND, "unknown scan")
+        repo = info["memory_repo"]
+        match = [r for r in o.deps.memory.findings(repo) if r.finding.id == req.finding_id]
+        if not match:
+            raise HTTPException(
+                status.HTTP_404_NOT_FOUND, f"no finding {req.finding_id!r} in {repo}"
+            )
+        entry = o.deps.memory.add_feedback(
+            FeedbackEntry(
+                repo=repo,
+                decision=FeedbackDecision(req.decision),
+                fingerprint=match[0].fingerprint,
+                reason=req.reason.strip(),
+                user=req.user.strip(),
+            )
+        )
+        return entry.model_dump(mode="json")
+
+    @app.get("/memory/feedback", dependencies=auth)
+    async def list_feedback(
+        o: Orch, repo: Annotated[str, Query(min_length=1, max_length=200)]
+    ) -> dict:
+        entries = o.deps.memory.entries(repo)
+        return {"repo": repo, "feedback": [e.model_dump(mode="json") for e in entries]}
 
     @app.post("/scans/{scan_id}/review", status_code=status.HTTP_202_ACCEPTED, dependencies=auth)
     async def review_scan(scan_id: ScanId, req: ReviewRequest, o: Orch) -> dict:

@@ -339,6 +339,16 @@ RG=Azure SUFFIX=maulic bash infra/deploy.sh    # new image tag; apps get the con
 
 ## Reports, demo and handover (Phase 14)
 
+**Demo UI.** The orchestrator serves a web UI at `/ui` (`/` redirects there):
+`http://localhost:8000` with Docker Compose, or the orchestrator's Azure URL after a
+deploy. Enter `ORCHESTRATOR_API_TOKEN` when asked; it is kept in that browser tab only.
+Pages: dashboard, new scan (seeded demo repo when local sources are allowed, or any
+public GitHub URL), scan view (live pipeline, A2A trace, tokens and cost, embedded HTML
+report, findings with *Mark false positive* and *Re-scan*), pull requests with the
+reviewer override, agents, memory (recorded decisions) and evaluation. Static files in
+`services/orchestrator/ui/` (no build step, no external requests, strict CSP). The
+"Full report" link posted on pull requests opens the scan in this UI.
+
 ```powershell
 # HTML report of a stored scan (also served at GET /scans/{id}/report.html, with the API token)
 python scripts/render_report.py report.json --html report.html --pdf report.pdf   # PDF via Edge/Chrome

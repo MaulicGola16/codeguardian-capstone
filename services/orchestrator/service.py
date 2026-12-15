@@ -10,6 +10,7 @@ from __future__ import annotations
 import asyncio
 import time
 import uuid
+from contextlib import aclosing
 
 from langgraph.types import Command
 
@@ -116,7 +117,45 @@ class Orchestrator:
             "trace": v.get("trace", []),
             "usage": usage_totals(v),
             "pr": v.get("pr"),
+            "source": v.get("source"),
+            "files": v.get("files"),
+            "memory_repo": v.get("memory_repo") or v.get("repo"),
         }
+
+    async def recent(self, limit: int = 30) -> list[dict]:
+        """The latest scans, newest first, from the checkpointer (one thread per scan)."""
+        saver = self.graph.checkpointer
+        threads: list[str] = []
+        # Collect ids first and close the listing before reading any state: the SQLite
+        # saver holds its lock while listing (see resume_unfinished).
+        async with aclosing(saver.alist(None)) as listing:
+            async for item in listing:
+                thread = item.config["configurable"]["thread_id"]
+                if thread not in threads:
+                    threads.append(thread)
+                    if len(threads) >= limit:
+                        break
+        out = []
+        for thread in threads:
+            st = await self.status(thread)
+            if st is None:
+                continue
+            decision = st.get("decision") or {}
+            out.append(
+                {
+                    "scan_id": thread,
+                    "repo": st["repo"],
+                    "mode": st["mode"],
+                    "status": st["status"],
+                    "started_at": st["started_at"],
+                    "decision": decision.get("decision"),
+                    "override": bool(decision.get("override")),
+                    "summary": st.get("summary"),
+                    "pr": st.get("pr"),
+                }
+            )
+        out.sort(key=lambda r: r["started_at"] or "", reverse=True)
+        return out
 
     async def review(self, scan_id: str, decision: dict) -> bool:
         """Record a human decision and resume a run paused before human_review."""
