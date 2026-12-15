@@ -7,4 +7,11 @@ useDefault = true
 # scanner can be measured. They are not real credentials.
 [allowlist]
 description = "Deliberately vulnerable evaluation fixture"
-paths = ['''evaluation/seeded_repo/''', '''evaluation/pr_testset/''']
+# Also: the two test files whose fake keys test secret masking and the Gitleaks
+# normaliser (an AKIA-style key, a dummy API token, a dummy password).
+paths = [
+  '''evaluation/seeded_repo/''',
+  '''evaluation/pr_testset/''',
+  '''tests/test_config_and_logging\.py''',
+  '''tests/test_normalisers\.py''',
+]

@@ -1,3 +1,6 @@
 mcp==1.30.0
 pydantic==2.14.4
 pydantic-settings==2.16.4
+opentelemetry-api==1.45.3  # Phase 14: tool-call metrics (no-op without Application Insights)
+opentelemetry-sdk==1.45.3
+azure-monitor-opentelemetry==1.8.12

@@ -86,6 +86,9 @@ class Settings(BaseSettings):
     scanner_prompt_version: str = "v2"  # v1 (Phase 5 baseline) or v2 (with checklist)
     rag_top_k: int = Field(default=4, ge=0, le=10)  # knowledge passages; 0 = no RAG tool
     max_tokens_per_scan: int = Field(default=400_000, ge=1000)  # LLM tokens, all agents
+    # files never sent to the model, comma-separated globs (common/denylist.py); unset =
+    # defaults (secrets, keys, customer data), empty = off
+    llm_deny_patterns: str | None = None
 
     # Orchestrator (Phase 8)
     scan_groups: int = Field(default=3, ge=1)  # parallel scan branches

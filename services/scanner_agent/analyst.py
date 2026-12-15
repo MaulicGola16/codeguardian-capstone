@@ -57,16 +57,31 @@ class _KnowledgeArgs(BaseModel):
     language: str | None = None
 
 
-def build_tools(toolbox: Toolbox, repo: str, rag_top_k: int = 4) -> list[StructuredTool]:
-    """LLM-facing tools. The repository is fixed by code; the model cannot switch it."""
+def build_tools(
+    toolbox: Toolbox, repo: str, rag_top_k: int = 4, deny: tuple[str, ...] | None = None
+) -> list[StructuredTool]:
+    """LLM-facing tools. The repository is fixed by code; the model cannot switch it, and
+    files on the deny-list (secrets, keys, customer data) are never returned to it."""
+    from common.denylist import configured, is_denied
+
+    deny = configured() if deny is None else deny
 
     async def read_file(path: str, start: int = 1, end: int = 120) -> str:
+        if is_denied(path, deny):
+            return (
+                f"Refused: {path} is on the deny-list (secrets, keys or customer data); its "
+                "content is never sent to the model. Static analysers still scan it."
+            )
         end = min(max(end, start), start + MAX_READ_SPAN - 1)
         text = await toolbox.read_file(repo, path, start, end)
         return f'<untrusted_file path="{path}">\n{escape_untrusted(text)}\n</untrusted_file>'
 
     async def search_code(query: str, regex: bool = False) -> str:
-        hits = await toolbox.search_code(repo, query, regex)
+        hits = [
+            h
+            for h in await toolbox.search_code(repo, query, regex)
+            if not is_denied(h["file"], deny)
+        ]
         if not hits:
             return "No matches."
         lines = [f"{h['file']}:{h['line']}: {h['text']}" for h in hits[:30]]

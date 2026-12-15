@@ -70,6 +70,12 @@ def _instruments() -> dict:
             "codeguardian.llm.cost_usd", unit="USD", description="Estimated LLM cost"
         ),
         "tools": meter.create_counter("codeguardian.tool.calls", description="Tool calls"),
+        "mcp_calls": meter.create_counter(
+            "codeguardian.mcp.calls", description="MCP tool calls served"
+        ),
+        "mcp_duration": meter.create_histogram(
+            "codeguardian.mcp.duration", unit="s", description="MCP tool call duration"
+        ),
     }
 
 
@@ -112,3 +118,11 @@ def record_scan(
         )
     if rejected:
         m["rejected"].add(rejected)
+
+
+def record_mcp_call(server: str, tool: str, seconds: float, ok: bool) -> None:
+    """One tool call served by an MCP server (repo-, analysis- or github-mcp)."""
+    m = _instruments()
+    attrs = {"server": server, "tool": tool, "status": "ok" if ok else "error"}
+    m["mcp_calls"].add(1, attrs)
+    m["mcp_duration"].record(seconds, attrs)

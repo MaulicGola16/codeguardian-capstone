@@ -94,7 +94,7 @@ metric does not measure, so the choice of default is a trade-off rather than a c
 
 | Item | State |
 |---|---|
-| OpenTelemetry metrics (duration, tokens, tool calls, findings by severity, decisions, validator rejections, cost) | Orchestrator and 5 agents (`common/telemetry.py`); MCP servers are covered through the agents' tool-call metric |
+| OpenTelemetry metrics (duration, tokens, tool calls, findings by severity, decisions, validator rejections, cost) | Orchestrator, 5 agents and (Phase 14) the 3 MCP servers (`codeguardian.mcp.calls` / `.duration` per tool) (`common/telemetry.py`) |
 | Workbook (scans/day, avg duration, block rate, rejection rate, cost per scan) | `infra/workbook.json`, deployed by `infra/observability.sh` (to run in Cloud Shell) |
 | Per-scan token budget, file-size limits | `MAX_TOKENS_PER_SCAN` (fails closed), `MAX_TOKENS_PER_FILE`, `MAX_FILES`, `MAX_TOOL_CALLS`, scan timeout |
 | Azure budget alert | `infra/observability.sh` (filtered to this deployment's resources in the shared group) |

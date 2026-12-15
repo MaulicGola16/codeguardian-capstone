@@ -614,3 +614,43 @@ def test_broken_findings_are_not_sent_to_the_llm():
     report["findings"][0]["file_path"] = "shop/ghost.py"
     run(ReportValidator(FakeToolbox(), FakeModel(script)).validate(report, "r"))
     assert not re.search(r"### F1\b", sent[0])
+
+
+def test_validated_findings_cite_the_knowledge_passages_for_their_cwe():
+    from rag.retrieve import Passage
+
+    def passage(heading: str, cwes: tuple[str, ...]) -> Passage:
+        return Passage(
+            content="Use parameterised queries.",
+            title="t",
+            heading=heading,
+            source="OWASP Cheat Sheet",
+            url="https://example.org/sqli",
+            doc_path="d",
+            doc_type="cheatsheet",
+            language="python",
+            cwe_ids=cwes,
+            owasp_ids=(),
+            mandatory=False,
+            rule_id="",
+            severity_hint="",
+            score=1.0,
+        )
+
+    class KnowledgeToolbox(FakeToolbox):
+        async def knowledge_search(self, query, language=None, k=4):
+            self.budget.spend_tool_call()
+            return [passage("SQL injection", ("CWE-89",)), passage("Logging", ("CWE-117",))]
+
+    result = run(
+        cv.CodeValidator(
+            KnowledgeToolbox(),
+            FakeModel(lambda m: submit_verdicts(verdict())),
+            InMemoryFeedbackStore(),
+        ).validate("r", [finding()])
+    )
+    explanation = result.validated[0].explanation
+    assert "Knowledge sources: OWASP Cheat Sheet: SQL injection (https://example.org/sqli)" in (
+        explanation
+    )
+    assert "Logging" not in explanation  # passages about other CWEs are not cited

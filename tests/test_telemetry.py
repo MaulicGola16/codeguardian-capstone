@@ -63,3 +63,32 @@ def test_scan_and_agent_metrics(reader):
 def test_configure_without_connection_string_is_a_no_op(monkeypatch):
     monkeypatch.delenv("APPLICATIONINSIGHTS_CONNECTION_STRING", raising=False)
     assert telemetry.configure_telemetry("unit-test-service") is False
+
+
+def test_mcp_tool_calls_are_timed_and_keep_their_schema(monkeypatch):
+    import asyncio
+
+    from common import telemetry
+    from mcp_servers.server_base import build_server
+
+    calls = []
+    monkeypatch.setattr(telemetry, "record_mcp_call", lambda *a: calls.append((a[0], a[1], a[3])))
+    server = build_server("test-mcp", "test", default_port=8199)
+
+    @server.tool()
+    def add(a: int, b: int = 1) -> int:
+        """Add two numbers."""
+        return a + b
+
+    @server.tool()
+    async def boom(x: str) -> str:
+        raise ValueError("no")
+
+    assert add(2) == 3  # the module keeps the plain function
+    tools = {t.name: t for t in asyncio.run(server.list_tools())}
+    assert set(tools["add"].inputSchema["properties"]) == {"a", "b"}
+    asyncio.run(server.call_tool("add", {"a": 2, "b": 5}))
+    with pytest.raises(Exception):  # noqa: B017 - FastMCP wraps the tool error
+        asyncio.run(server.call_tool("boom", {"x": "y"}))
+    assert ("test-mcp", "add", True) in calls
+    assert ("test-mcp", "boom", False) in calls

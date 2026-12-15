@@ -26,6 +26,7 @@ from dataclasses import dataclass
 from langchain_core.messages import HumanMessage, SystemMessage, ToolMessage
 from pydantic import BaseModel, Field, ValidationError
 
+from common.denylist import is_denied
 from common.logging import get_logger, mask_secrets
 from common.models import Category, Finding, Severity, normalise_snippet
 from services.code_validator_agent.memory import FeedbackStore, find_suppression
@@ -180,6 +181,49 @@ def apply_verdict(
     return validated, decision
 
 
+def evidence_only(finding: Finding) -> tuple[Finding, Decision]:
+    """A finding in a file on the LLM deny-list: confirmed by its evidence alone."""
+    note = (
+        "Validation (evidence confirmed; not sent to the model: the file is on the deny-list "
+        "for secrets, keys and customer data)."
+    )
+    validated = finding.model_copy(
+        update={
+            "validated": True,
+            "confidence": max(finding.confidence, 0.8),
+            "evidence": mask_secrets(finding.evidence),
+            "explanation": mask_secrets(finding.explanation) + "\n\n" + note,
+            "suggested_fix": mask_secrets(finding.suggested_fix),
+        }
+    )
+    decision = Decision(
+        finding_id=finding.id,
+        file_path=finding.file_path,
+        title=finding.title,
+        outcome="validated",
+        stage="evidence",
+        reason="evidence matched; file on the LLM deny-list, not judged by the model",
+        severity_before=finding.severity.value,
+        category_before=finding.category.value,
+        severity_after=finding.severity.value,
+        category_after=finding.category.value,
+        confidence=validated.confidence,
+    )
+    return validated, decision
+
+
+def with_sources(finding: Finding, citations: list[str]) -> Finding:
+    """Cite the knowledge-base passages the judge was given for this finding's CWE, so the
+    explanation is grounded (report specification: source citation)."""
+    known = finding.explanation
+    new = [c for c in dict.fromkeys(citations) if c not in known]
+    if not new:
+        return finding
+    return finding.model_copy(
+        update={"explanation": known + "\n\nKnowledge sources: " + "; ".join(new)}
+    )
+
+
 _PLACEHOLDER_FIX = re.compile(r"^\s*(see\b|https?://|refer to\b)", re.IGNORECASE)
 
 
@@ -212,7 +256,11 @@ class CodeValidator:
         *,
         min_confidence: float = DEFAULT_MIN_CONFIDENCE,
         concurrency: int = 4,
+        deny: tuple[str, ...] | None = None,
     ):
+        from common.denylist import configured
+
+        self._deny = configured() if deny is None else deny
         self._toolbox = toolbox
         self._feedback = feedback
         self._min_confidence = min_confidence
@@ -335,11 +383,17 @@ class CodeValidator:
                     )
                 )
                 continue
+            if is_denied(path, self._deny):
+                # never sent to the model: the evidence check above is the validation
+                validated, decision = evidence_only(f)
+                result.validated.append(validated)
+                result.decisions.append(decision)
+                continue
             to_judge.append(f)
         if not to_judge:
             return
 
-        verdicts = await self._judge_file(path, to_judge, lines)
+        verdicts, sources = await self._judge_file(path, to_judge, lines)
         for f in to_judge:
             verdict = verdicts.get(f.id)
             if verdict is None:
@@ -350,27 +404,33 @@ class CodeValidator:
             validated, decision = apply_verdict(f, verdict, self._min_confidence)
             result.decisions.append(decision)
             if validated:
-                result.validated.append(validated)
+                result.validated.append(with_sources(validated, sources.get(f.cwe or "", [])))
 
-    async def _guidance(self, findings: list[Finding]) -> str:
+    async def _guidance(self, findings: list[Finding]) -> tuple[str, dict[str, list[str]]]:
+        """Knowledge-base passages for the findings' CWEs: the text the judge reads, and per
+        CWE the citations of the passages that are about that CWE (put on the findings)."""
         cwes = sorted({f.cwe for f in findings if f.cwe})
         blocks = []
+        sources: dict[str, list[str]] = {}
         for cwe in cwes[:4]:
             title = next(f.title for f in findings if f.cwe == cwe)
             passages = await self._toolbox.knowledge_search(f"{cwe} {title}", None, 2)
             for p in passages[:2]:
                 blocks.append(f"[{p.citation}]\n{p.content[:900]}")
-        return "\n\n".join(blocks) or "(none)"
+                if cwe in (getattr(p, "cwe_ids", ()) or ()):
+                    sources.setdefault(cwe, []).append(p.citation)
+        return "\n\n".join(blocks) or "(none)", sources
 
     async def _judge_file(
         self, path: str, findings: list[Finding], lines: dict[int, str]
-    ) -> dict[str, Verdict]:
+    ) -> tuple[dict[str, Verdict], dict[str, list[str]]]:
         code = "\n".join(f"{n}: {mask_secrets(lines[n])}" for n in sorted(lines))
+        guidance, sources = await self._guidance(findings)
         prompt = FILE_PROMPT.format(
             path=path,
             code=escape_untrusted(code),
             candidates="\n".join(_candidate_text(f) for f in findings),
-            guidance=await self._guidance(findings),
+            guidance=guidance,
         )
         messages = [SystemMessage(SYSTEM_PROMPT), HumanMessage(prompt)]
         wanted = {f.id for f in findings}
@@ -405,5 +465,5 @@ class CodeValidator:
                     ),
                 ]
                 continue
-            return verdicts
-        return {}
+            return verdicts, sources
+        return {}, sources

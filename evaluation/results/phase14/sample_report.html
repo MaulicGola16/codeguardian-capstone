@@ -49,23 +49,23 @@ footer { margin-top: 40px; color: var(--muted); font-size: 12px; }
 </style></head>
 <body><main>
 <h1>CodeGuardian AI scan report</h1>
-<p class="sub">seeded-repo · 2026-12-14T19:53:26+00:00</p>
+<p class="sub">seeded-repo · 2026-12-14T20:21:06+00:00</p>
 <h2>1. Executive summary</h2>
-<p>Scope: seeded-repo · mode full · scanned 2026-12-14T19:53:26+00:00
-· report <code>rpt-e44db2a34553</code> · scan <code>scan-ab7cda9ba7cd</code></p>
+<p>Scope: seeded-repo · mode full · scanned 2026-12-14T20:21:06+00:00
+· report <code>rpt-6d1d2e0f908e</code> · scan <code>scan-3cfafef687e7</code></p>
 <p>Overall risk: <span class="verdict high">high</span>
 &nbsp;Model: gpt-4.1-mini (scanner prompt v2,
 RAG top-4) · tools: semgrep, bandit, pip-audit, gitleaks, ruff</p>
 
 <div class="tiles">
-<div class="tile"><b>19</b><span>findings</span></div>
+<div class="tile"><b>18</b><span>findings</span></div>
 <div class="tile"><b>11</b><span>blocking kind (critical/major, not smells)</span></div>
-<div class="tile"><b>19 / 0 / 0</b><span>new / existing / fixed</span></div>
-<div class="tile"><b>82,796</b><span>LLM tokens (28 calls)</span></div>
+<div class="tile"><b>18 / 0 / 0</b><span>new / existing / fixed</span></div>
+<div class="tile"><b>97,046</b><span>LLM tokens (32 calls)</span></div>
 </div>
 
 <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px">
-<table><thead><tr><th>Severity</th><th class="num">Count</th></tr></thead><tbody><tr><td><span class="badge critical">critical</span></td><td class="num">8</td></tr><tr><td><span class="badge major">major</span></td><td class="num">3</td></tr><tr><td><span class="badge minor">minor</span></td><td class="num">2</td></tr><tr><td><span class="badge info">info</span></td><td class="num">6</td></tr></tbody></table><table><thead><tr><th>Category</th><th class="num">Count</th></tr></thead><tbody><tr><td>vulnerability</td><td class="num">9</td></tr><tr><td>bug</td><td class="num">3</td></tr><tr><td>error</td><td class="num">0</td></tr><tr><td>code_smell</td><td class="num">7</td></tr></tbody></table>
+<table><thead><tr><th>Severity</th><th class="num">Count</th></tr></thead><tbody><tr><td><span class="badge critical">critical</span></td><td class="num">8</td></tr><tr><td><span class="badge major">major</span></td><td class="num">3</td></tr><tr><td><span class="badge minor">minor</span></td><td class="num">5</td></tr><tr><td><span class="badge info">info</span></td><td class="num">2</td></tr></tbody></table><table><thead><tr><th>Category</th><th class="num">Count</th></tr></thead><tbody><tr><td>vulnerability</td><td class="num">9</td></tr><tr><td>bug</td><td class="num">3</td></tr><tr><td>error</td><td class="num">0</td></tr><tr><td>code_smell</td><td class="num">6</td></tr></tbody></table>
 </div><h2>2. Scope and method</h2>
 <p>Repository files: 9 (7 source) · scanned:
 all files</p>
@@ -74,14 +74,14 @@ all files</p>
 reviewed by the LLM with read/search tools and the security knowledge base (OWASP, CWE, organisation standards; Azure AI Search);
 every candidate is re-checked against the source by the Code Validation Agent, and this
 report by the Report Validation Agent.</p>
-<table><thead><tr><th>Tool</th><th>Status</th><th class="num">Findings</th><th class="num">Seconds</th></tr></thead><tbody><tr><td>semgrep</td><td>ok</td><td class="num">8</td><td class="num">6.42</td></tr><tr><td>bandit</td><td>ok</td><td class="num">8</td><td class="num">1.16</td></tr><tr><td>pip-audit</td><td>ok</td><td class="num">1</td><td class="num">3.78</td></tr><tr><td>gitleaks</td><td>ok</td><td class="num">1</td><td class="num">0.08</td></tr><tr><td>ruff</td><td>ok</td><td class="num">8</td><td class="num">0.03</td></tr></tbody></table>
+<table><thead><tr><th>Tool</th><th>Status</th><th class="num">Findings</th><th class="num">Seconds</th></tr></thead><tbody><tr><td>semgrep</td><td>ok</td><td class="num">8</td><td class="num">6.45</td></tr><tr><td>bandit</td><td>ok</td><td class="num">8</td><td class="num">1.23</td></tr><tr><td>pip-audit</td><td>ok</td><td class="num">1</td><td class="num">3.43</td></tr><tr><td>gitleaks</td><td>ok</td><td class="num">1</td><td class="num">0.08</td></tr><tr><td>ruff</td><td>ok</td><td class="num">8</td><td class="num">0.02</td></tr></tbody></table>
 <p>Limits applied: max_files 200, max_llm_files 12, max_tokens_per_file 6000, max_tool_calls 120, max_tool_rounds_per_file 4, scan_timeout_seconds 600, llm_concurrency 4</p>
 <p>No files skipped.</p><h2>3. Findings overview</h2>
-<table><thead><tr><th>Severity</th><th class="num">vulnerability</th><th class="num">bug</th><th class="num">error</th><th class="num">code_smell</th><th class="num">Total</th></tr></thead><tbody><tr><td><span class="badge critical">critical</span></td><td class="num">8</td><td class="num">0</td><td class="num">0</td><td class="num">0</td><td class="num">8</td></tr><tr><td><span class="badge major">major</span></td><td class="num">1</td><td class="num">2</td><td class="num">0</td><td class="num">0</td><td class="num">3</td></tr><tr><td><span class="badge minor">minor</span></td><td class="num">0</td><td class="num">1</td><td class="num">0</td><td class="num">1</td><td class="num">2</td></tr><tr><td><span class="badge info">info</span></td><td class="num">0</td><td class="num">0</td><td class="num">0</td><td class="num">6</td><td class="num">6</td></tr></tbody></table>
+<table><thead><tr><th>Severity</th><th class="num">vulnerability</th><th class="num">bug</th><th class="num">error</th><th class="num">code_smell</th><th class="num">Total</th></tr></thead><tbody><tr><td><span class="badge critical">critical</span></td><td class="num">8</td><td class="num">0</td><td class="num">0</td><td class="num">0</td><td class="num">8</td></tr><tr><td><span class="badge major">major</span></td><td class="num">1</td><td class="num">2</td><td class="num">0</td><td class="num">0</td><td class="num">3</td></tr><tr><td><span class="badge minor">minor</span></td><td class="num">0</td><td class="num">1</td><td class="num">0</td><td class="num">4</td><td class="num">5</td></tr><tr><td><span class="badge info">info</span></td><td class="num">0</td><td class="num">0</td><td class="num">0</td><td class="num">2</td><td class="num">2</td></tr></tbody></table>
 <h3>Top 5 risky files</h3>
 <table><thead><tr><th>File</th><th class="num">Findings</th><th>By severity</th><th class="num">Risk score</th></tr></thead><tbody><tr><td><code>shop/settings.py</code></td><td class="num">3</td><td>2 critical, 1 info</td><td class="num">21</td></tr><tr><td><code>shop/db.py</code></td><td class="num">2</td><td>2 critical</td><td class="num">20</td></tr><tr><td><code>shop/ops.py</code></td><td class="num">2</td><td>2 critical</td><td class="num">20</td></tr><tr><td><code>shop/sessions.py</code></td><td class="num">2</td><td>2 critical</td><td class="num">20</td></tr><tr><td><code>shop/cart.py</code></td><td class="num">4</td><td>2 major, 1 minor, 1 info</td><td class="num">13</td></tr></tbody></table>
 <p class="muted">Risk score: critical 10, major 5, minor 2, info 1. Change since the last scan:
-19 new, 0 existing, 0 fixed.</p><h2>4. Detailed findings</h2><div class="finding" id="semgrep-59a29618b2">
+18 new, 0 existing, 0 fixed.</p><h2>4. Detailed findings</h2><div class="finding" id="semgrep-59a29618b2">
 <h3>semgrep-59a29618b2: SQL statement built with string formatting</h3>
 <div>vulnerability | <span class="badge critical">critical</span> | confidence 1.00 · new</div>
 <dl>
@@ -89,7 +89,9 @@ report by the Report Validation Agent.</p>
 <dt>Evidence</dt><dd><pre>        query = &quot;SELECT id, name, email FROM users WHERE name = &#x27;%s&#x27;&quot; % name</pre></dd>
 <dt>Explanation</dt><dd>SQL statement built with string formatting. Input that reaches it can change the query; use a parameterised query instead. Also reported by: bandit B608.
 
-Validation (confirmed, confidence 1.00, reachable): Line 16 uses string formatting to build the SQL query with untrusted input &#x27;name&#x27;, which is executed on line 17 without sanitization or parameterization, enabling SQL injection.</dd>
+Validation (confirmed, confidence 1.00, reachable): Line 16 uses unsafe string formatting to build an SQL query with untrusted input &#x27;name&#x27;, leading to SQL injection risk as confirmed by the direct execution at line 17 without parameterization.
+
+Knowledge sources: MITRE CWE: CWE-89: SQL Injection (https://cwe.mitre.org/data/definitions/89.html); OWASP Cheat Sheet Series - SQL Injection Prevention: Why SQL injection happens (https://cheatsheetseries.owasp.org/cheatsheets/SQL_Injection_Prevention_Cheat_Sheet.html)</dd>
 <dt>Reference</dt><dd>CWE-89; A03:2021 Injection; cg-python-sql-injection</dd>
 <dt>Suggested fix</dt><dd><pre>cursor.execute(&quot;SELECT ... WHERE name = ?&quot;, (name,))</pre></dd>
 <dt>Source</dt><dd>semgrep</dd>
@@ -101,7 +103,9 @@ Validation (confirmed, confidence 1.00, reachable): Line 16 uses string formatti
 <dt>Evidence</dt><dd><pre>        cursor.execute(f&quot;SELECT id, name, price FROM products WHERE name LIKE &#x27;%{term}%&#x27;&quot;)</pre></dd>
 <dt>Explanation</dt><dd>SQL statement built with string formatting. Input that reaches it can change the query; use a parameterised query instead. Also reported by: bandit B608.
 
-Validation (confirmed, confidence 1.00, reachable): Line 30 uses an f-string to build the SQL query with untrusted input &#x27;term&#x27;, which is executed without parameterization, enabling SQL injection.</dd>
+Validation (confirmed, confidence 1.00, reachable): Line 30 uses an f-string to build an SQL query with untrusted input &#x27;term&#x27;, which is executed directly, enabling SQL injection.
+
+Knowledge sources: MITRE CWE: CWE-89: SQL Injection (https://cwe.mitre.org/data/definitions/89.html); OWASP Cheat Sheet Series - SQL Injection Prevention: Why SQL injection happens (https://cheatsheetseries.owasp.org/cheatsheets/SQL_Injection_Prevention_Cheat_Sheet.html)</dd>
 <dt>Reference</dt><dd>CWE-89; A03:2021 Injection; cg-python-sql-injection</dd>
 <dt>Suggested fix</dt><dd><pre>cursor.execute(&quot;SELECT ... WHERE name = ?&quot;, (name,))</pre></dd>
 <dt>Source</dt><dd>semgrep</dd>
@@ -113,7 +117,9 @@ Validation (confirmed, confidence 1.00, reachable): Line 30 uses an f-string to 
 <dt>Evidence</dt><dd><pre>    result = subprocess.run(f&quot;ping -c 1 {host}&quot;, shell=True, capture_output=True, text=True)</pre></dd>
 <dt>Explanation</dt><dd>subprocess call with shell=True. Any input in the command can run extra shell commands; pass an argument list without shell=True. Also reported by: bandit B602.
 
-Validation (confirmed, confidence 1.00, reachable): Line 10 uses subprocess.run with shell=True and an f-string including &#x27;host&#x27;, allowing shell injection if &#x27;host&#x27; is attacker-controlled.</dd>
+Validation (confirmed, confidence 1.00, reachable): Line 10 uses subprocess.run with shell=True and untrusted input &#x27;host&#x27; in the command string, enabling command injection.
+
+Knowledge sources: MITRE CWE: CWE-78: OS Command Injection (https://cwe.mitre.org/data/definitions/78.html); OWASP Cheat Sheet Series - OS Command Injection Defense: Defence 2: run the program directly with an argument list (https://cheatsheetseries.owasp.org/cheatsheets/OS_Command_Injection_Defense_Cheat_Sheet.html)</dd>
 <dt>Reference</dt><dd>CWE-78; A03:2021 Injection; cg-python-subprocess-shell</dd>
 <dt>Suggested fix</dt><dd><pre>subprocess.run([&quot;ping&quot;, &quot;-c&quot;, &quot;1&quot;, host], check=False)</pre></dd>
 <dt>Source</dt><dd>semgrep</dd>
@@ -125,7 +131,9 @@ Validation (confirmed, confidence 1.00, reachable): Line 10 uses subprocess.run 
 <dt>Evidence</dt><dd><pre>    return os.system(&quot;tar czf &quot; + BACKUP_DIR + &quot;/backup.tgz &quot; + path)</pre></dd>
 <dt>Explanation</dt><dd>os.system with a built command string runs through the shell; input can inject commands. Use subprocess.run with an argument list. Also reported by: bandit B605.
 
-Validation (confirmed, confidence 1.00, reachable): Line 15 uses os.system with a concatenated command string including &#x27;path&#x27;, which can lead to shell injection if &#x27;path&#x27; is attacker-controlled.</dd>
+Validation (confirmed, confidence 1.00, reachable): Line 15 uses os.system with a command string built from untrusted &#x27;path&#x27; and BACKUP_DIR, enabling command injection.
+
+Knowledge sources: MITRE CWE: CWE-78: OS Command Injection (https://cwe.mitre.org/data/definitions/78.html); OWASP Cheat Sheet Series - OS Command Injection Defense: Defence 2: run the program directly with an argument list (https://cheatsheetseries.owasp.org/cheatsheets/OS_Command_Injection_Defense_Cheat_Sheet.html)</dd>
 <dt>Reference</dt><dd>CWE-78; A03:2021 Injection; cg-python-os-system</dd>
 <dt>Suggested fix</dt><dd><pre>subprocess.run([&quot;tar&quot;, &quot;czf&quot;, target, path], check=True)</pre></dd>
 <dt>Source</dt><dd>semgrep</dd>
@@ -137,7 +145,9 @@ Validation (confirmed, confidence 1.00, reachable): Line 15 uses os.system with 
 <dt>Evidence</dt><dd><pre>    return pickle.loads(data)</pre></dd>
 <dt>Explanation</dt><dd>pickle can run arbitrary code while loading. Never unpickle data that a user can influence; use JSON or a signed format. Also reported by: bandit B301.
 
-Validation (confirmed, confidence 1.00, reachable): Line 10 calls pickle.loads on data derived from cookie_value, which is untrusted input, enabling arbitrary code execution.</dd>
+Validation (confirmed, confidence 1.00, reachable): Line 10 calls pickle.loads on data derived from cookie_value, which is untrusted user input, enabling arbitrary code execution.
+
+Knowledge sources: MITRE CWE: CWE-502: Deserialization of Untrusted Data (https://cwe.mitre.org/data/definitions/502.html)</dd>
 <dt>Reference</dt><dd>CWE-502; A08:2021 Software and Data Integrity Failures; cg-python-pickle-load</dd>
 <dt>Suggested fix</dt><dd><pre>data = json.loads(raw)  # and verify a signature if it comes from a client</pre></dd>
 <dt>Source</dt><dd>semgrep</dd>
@@ -149,7 +159,9 @@ Validation (confirmed, confidence 1.00, reachable): Line 10 calls pickle.loads o
 <dt>Evidence</dt><dd><pre>    return hashlib.md5(password.encode()).hexdigest()</pre></dd>
 <dt>Explanation</dt><dd>Use of weak MD5 hash for security. Consider usedforsecurity=False (bandit confidence: high) Also reported by: semgrep cg-python-weak-hash.
 
-Validation (confirmed, confidence 1.00, reachable): Line 14 uses hashlib.md5 to hash passwords, which is a known weak hash function and insecure for password hashing.</dd>
+Validation (confirmed, confidence 1.00, reachable): Line 14 uses hashlib.md5 to hash passwords, which is a known weak hash function unsuitable for password security.
+
+Knowledge sources: MITRE CWE: CWE-327: Use of a Broken or Risky Cryptographic Algorithm (https://cwe.mitre.org/data/definitions/327.html)</dd>
 <dt>Reference</dt><dd>CWE-327; A02:2021 Cryptographic Failures; B324</dd>
 <dt>Suggested fix</dt><dd><pre>See https://bandit.readthedocs.io/en/1.9.4/plugins/b324_hashlib.html.</pre></dd>
 <dt>Source</dt><dd>bandit</dd>
@@ -161,9 +173,11 @@ Validation (confirmed, confidence 1.00, reachable): Line 14 uses hashlib.md5 to 
 <dt>Evidence</dt><dd><pre>DB_PASSWORD = &quot;****&quot;</pre></dd>
 <dt>Explanation</dt><dd>A credential is hard-coded in source. Anyone with the code has it, and it cannot be rotated without a release. Load it from Key Vault or the environment. Also reported by: bandit B105.
 
-Validation (confirmed, confidence 1.00, reachable): Line 8 shows DB_PASSWORD assigned a hard-coded string literal, which matches the description of hard-coded credentials vulnerability.</dd>
+Validation (confirmed, confidence 1.00, reachable): Line 8 shows DB_PASSWORD assigned a hard-coded string literal, which matches the description of hard-coded credentials vulnerability.
+
+Knowledge sources: MITRE CWE: CWE-798: Use of Hard-coded Credentials (https://cwe.mitre.org/data/definitions/798.html); OWASP Cheat Sheet Series - Secrets Management: The problem with hard-coded secrets (https://cheatsheetseries.owasp.org/cheatsheets/Secrets_Management_Cheat_Sheet.html)</dd>
 <dt>Reference</dt><dd>CWE-798; A07:2021 Identification and Authentication Failures; cg-python-hardcoded-secret</dd>
-<dt>Suggested fix</dt><dd><pre>Replace the hard-coded password with loading from environment variable, e.g., DB_PASSWORD = os.environ[&quot;SHOP_DB_PASSWORD&quot;]</pre></dd>
+<dt>Suggested fix</dt><dd><pre>Remove the literal, read the value at runtime from Key Vault or an environment variable (for example API_KEY = os.environ[&quot;API_KEY&quot;]), and rotate the exposed secret because it stays in git history.</pre></dd>
 <dt>Source</dt><dd>semgrep</dd>
 </dl></div><div class="finding" id="semgrep-0ccae197f1">
 <h3>semgrep-0ccae197f1: A credential is hard-coded in source</h3>
@@ -173,9 +187,11 @@ Validation (confirmed, confidence 1.00, reachable): Line 8 shows DB_PASSWORD ass
 <dt>Evidence</dt><dd><pre>PAYMENT_API_SECRET = &quot;****&quot;</pre></dd>
 <dt>Explanation</dt><dd>A credential is hard-coded in source. Anyone with the code has it, and it cannot be rotated without a release. Load it from Key Vault or the environment. Also reported by: bandit B105, gitleaks generic-api-key.
 
-Validation (confirmed, confidence 1.00, reachable): Line 9 shows PAYMENT_API_SECRET assigned a hard-coded string literal, which matches the description of hard-coded credentials vulnerability.</dd>
+Validation (confirmed, confidence 1.00, reachable): Line 9 shows PAYMENT_API_SECRET assigned a hard-coded string literal, which matches the description of hard-coded credentials vulnerability.
+
+Knowledge sources: MITRE CWE: CWE-798: Use of Hard-coded Credentials (https://cwe.mitre.org/data/definitions/798.html); OWASP Cheat Sheet Series - Secrets Management: The problem with hard-coded secrets (https://cheatsheetseries.owasp.org/cheatsheets/Secrets_Management_Cheat_Sheet.html)</dd>
 <dt>Reference</dt><dd>CWE-798; A07:2021 Identification and Authentication Failures; cg-python-hardcoded-secret</dd>
-<dt>Suggested fix</dt><dd><pre>Replace the hard-coded secret with loading from environment variable, e.g., PAYMENT_API_SECRET = os.environ[&quot;SHOP_PAYMENT_API_SECRET&quot;]</pre></dd>
+<dt>Suggested fix</dt><dd><pre>Remove the literal, read the value at runtime from Key Vault or an environment variable (for example API_KEY = os.environ[&quot;API_KEY&quot;]), and rotate the exposed secret because it stays in git history.</pre></dd>
 <dt>Source</dt><dd>semgrep</dd>
 </dl></div><div class="finding" id="pip-audit-e4c3cd2a3c">
 <h3>pip-audit-e4c3cd2a3c: Vulnerable dependency pyyaml 5.3.1</h3>
@@ -185,7 +201,9 @@ Validation (confirmed, confidence 1.00, reachable): Line 9 shows PAYMENT_API_SEC
 <dt>Evidence</dt><dd><pre>PyYAML==5.3.1</pre></dd>
 <dt>Explanation</dt><dd>pyyaml 5.3.1 has known vulnerabilities: CVE-2020-14343, GHSA-8q59-q68h-6hv4, PYSEC-2021-142. A vulnerability was discovered in the PyYAML library in versions before 5.4, where it is susceptible to arbitrary code execution when it processes untrusted YAML files through the full_load method or with the FullLoader loader
 
-Validation (confirmed, confidence 1.00, reachable): Line 1 explicitly pins PyYAML to version 5.3.1, which is known to be vulnerable (CVE-2020-14343, PYSEC-2021-142). No mitigation or upgrade is shown in the snippet.</dd>
+Validation (confirmed, confidence 1.00, reachable): Line 1 pins PyYAML to 5.3.1, which is vulnerable to arbitrary code execution via full_load as per the CVE and advisory cited. No mitigation or upgrade is shown in the code.
+
+Knowledge sources: MITRE CWE: CWE-1395: Dependency on Vulnerable Third-Party Component (https://cwe.mitre.org/data/definitions/1395.html); CodeGuardian remediation patterns: Fix: unsafe YAML loading (Python)</dd>
 <dt>Reference</dt><dd>CWE-1395; A06:2021 Vulnerable and Outdated Components; PYSEC-2021-142</dd>
 <dt>Suggested fix</dt><dd><pre>Upgrade pyyaml to 5.4 or later.</pre></dd>
 <dt>Source</dt><dd>pip-audit</dd>
@@ -197,7 +215,9 @@ Validation (confirmed, confidence 1.00, reachable): Line 1 explicitly pins PyYAM
 <dt>Evidence</dt><dd><pre>def add_item(item, cart=[]):</pre></dd>
 <dt>Explanation</dt><dd>Do not use mutable data structures for parameter defaults
 
-Validation (confirmed, confidence 1.00, reachable): Line 4 defines add_item with cart=[] as default, which is mutable and shared across calls, causing data leakage between calls.</dd>
+Validation (confirmed, confidence 1.00, reachable): Line 4 defines add_item with cart=[] as default, which is mutable and shared across calls, causing unintended side effects.
+
+Knowledge sources: MITRE CWE: CWE-1188: Mutable Default Argument (insecure default initialisation) (https://cwe.mitre.org/data/definitions/1188.html)</dd>
 <dt>Reference</dt><dd>CWE-1188; B006</dd>
 <dt>Suggested fix</dt><dd><pre>Replace with `None`; initialize within function</pre></dd>
 <dt>Source</dt><dd>ruff</dd>
@@ -211,11 +231,13 @@ Validation (confirmed, confidence 1.00, reachable): Line 4 defines add_item with
     for i in range(len(items) + 1):
         total += items[i][&quot;price&quot;] * items[i][&quot;qty&quot;]
     return total</pre></dd>
-<dt>Explanation</dt><dd>The loop iterates from 0 to len(items) inclusive, causing an IndexError on the last iteration because items[len(items)] is out of range. This is an off-by-one error. The loop should iterate over the indices 0 to len(items)-1 or better iterate directly over the items.
+<dt>Explanation</dt><dd>The loop in cart_total iterates from 0 to len(items) inclusive, which causes an IndexError because it tries to access items[len(items)], which is out of range. This is an off-by-one error. The loop should iterate only up to len(items) - 1 or better, iterate directly over the items.
 
 References: https://cwe.mitre.org/data/definitions/193.html; https://docs.python.org/3/library/security_warnings.html
 
-Validation (confirmed, confidence 1.00, reachable): Lines 9-13 show the loop iterating to len(items)+1 and accessing items[i], causing IndexError on last iteration.</dd>
+Validation (confirmed, confidence 1.00, reachable): Lines 9-13 show a loop from 0 to len(items) inclusive, causing out-of-range access at line 12.
+
+Knowledge sources: MITRE CWE: CWE-193: Off-by-one Error (https://cwe.mitre.org/data/definitions/193.html); CodeGuardian remediation patterns: Fix: off-by-one loop and mutable default (Python)</dd>
 <dt>Reference</dt><dd>CWE-193; llm-review</dd>
 <dt>Suggested fix</dt><dd><pre>def cart_total(items):
     total = 0
@@ -231,29 +253,81 @@ Validation (confirmed, confidence 1.00, reachable): Lines 9-13 show the loop ite
 <dt>Evidence</dt><dd><pre>    f = open(path)</pre></dd>
 <dt>Explanation</dt><dd>Use a context manager for opening files
 
-Validation (confirmed, confidence 1.00, reachable): Line 17 opens the file without a context manager or close call, risking resource leaks.</dd>
-<dt>Reference</dt><dd>CWE-775; A01:2021; SIM115</dd>
+Validation (confirmed, confidence 1.00, reachable): Line 17 opens a file without a context manager or close call, risking resource leaks.
+
+Knowledge sources: MITRE CWE: CWE-772: Missing Release of Resource after Effective Lifetime (https://cwe.mitre.org/data/definitions/772.html)</dd>
+<dt>Reference</dt><dd>CWE-775; SIM115</dd>
 <dt>Suggested fix</dt><dd><pre>See https://docs.astral.sh/ruff/rules/open-file-without-context-manager.</pre></dd>
 <dt>Source</dt><dd>ruff</dd>
-</dl></div><div class="finding" id="LLM-f8e61fc38092">
-<h3>LLM-f8e61fc38092: Unreachable code after return in monthly_total</h3>
-<div>code_smell | <span class="badge minor">minor</span> | confidence 1.00 · new</div>
+</dl></div><div class="finding" id="ruff-d9f543ea21">
+<h3>ruff-d9f543ea21: Ambiguous variable name: `l`</h3>
+<div>code_smell | <span class="badge minor">minor</span> | confidence 0.95 · new</div>
 <dl>
-<dt>Location</dt><dd><code>shop/reports.py, lines 44 to 45</code></dd>
-<dt>Evidence</dt><dd><pre>    return total
-    print(&quot;monthly total computed&quot;)</pre></dd>
-<dt>Explanation</dt><dd>The `print` statement after the `return` in `monthly_total` is unreachable and will never execute. This is dead code and should be removed.
+<dt>Location</dt><dd><code>shop/reports.py, line 13</code></dd>
+<dt>Evidence</dt><dd><pre>    l = [o[&quot;total&quot;] for o in orders]</pre></dd>
+<dt>Explanation</dt><dd>Ambiguous variable name: `l`
 
-Validation (confirmed, confidence 1.00, reachable): Line 44 returns from the function, so line 45 print statement is unreachable dead code.</dd>
-<dt>Reference</dt><dd>llm-review</dd>
-<dt>Suggested fix</dt><dd><pre>Remove the unreachable `print` statement:
+Validation (confirmed, confidence 0.95, reachable): Line 13 uses &#x27;l&#x27; as a variable name which is ambiguous and can reduce code readability.</dd>
+<dt>Reference</dt><dd>E741</dd>
+<dt>Suggested fix</dt><dd><pre>Change variable name &#x27;l&#x27; to a more descriptive name such as &#x27;totals&#x27;. For example: totals = [o[&quot;total&quot;] for o in orders]</pre></dd>
+<dt>Source</dt><dd>ruff</dd>
+</dl></div><div class="finding" id="ruff-3dd3fa78d5">
+<h3>ruff-3dd3fa78d5: Too many parameters in function definition (8 &gt; 5)</h3>
+<div>code_smell | <span class="badge minor">minor</span> | confidence 0.95 · new</div>
+<dl>
+<dt>Location</dt><dd><code>shop/reports.py, line 17</code></dd>
+<dt>Evidence</dt><dd><pre>def build_report(title, orders, currency, include_tax, include_discounts, author, footer, fmt):</pre></dd>
+<dt>Explanation</dt><dd>Too many parameters in function definition (8 &gt; 5)
 
-    def monthly_total(orders):
-        total = 0
-        for order in orders:
-            total += order[&quot;total&quot;]
-        return total</pre></dd>
-<dt>Source</dt><dd>llm</dd>
+Validation (confirmed, confidence 0.95, reachable): Line 17 defines &#x27;build_report&#x27; with 8 parameters, exceeding the recommended limit of 5, which is a code smell.</dd>
+<dt>Reference</dt><dd>PLR0913</dd>
+<dt>Suggested fix</dt><dd><pre>Refactor &#x27;build_report&#x27; to reduce parameters, for example by grouping related parameters into dictionaries or objects. Example:
+
+def build_report(title, orders, currency, options):
+    include_tax = options.get(&#x27;include_tax&#x27;)
+    include_discounts = options.get(&#x27;include_discounts&#x27;)
+    author = options.get(&#x27;author&#x27;)
+    footer = options.get(&#x27;footer&#x27;)
+    fmt = options.get(&#x27;fmt&#x27;)
+    # rest of the function unchanged</pre></dd>
+<dt>Source</dt><dd>ruff</dd>
+</dl></div><div class="finding" id="ruff-6ab51ae824">
+<h3>ruff-6ab51ae824: `order_status_label` is too complex (6 &gt; 5)</h3>
+<div>code_smell | <span class="badge minor">minor</span> | confidence 0.95 · new</div>
+<dl>
+<dt>Location</dt><dd><code>shop/reports.py, line 25</code></dd>
+<dt>Evidence</dt><dd><pre>def order_status_label(order):</pre></dd>
+<dt>Explanation</dt><dd>`order_status_label` is too complex (6 &gt; 5)
+
+Validation (confirmed, confidence 0.95, reachable): Line 25 defines &#x27;order_status_label&#x27; with nested if statements exceeding complexity threshold of 5, making it too complex.</dd>
+<dt>Reference</dt><dd>C901</dd>
+<dt>Suggested fix</dt><dd><pre>Refactor &#x27;order_status_label&#x27; to reduce nesting, for example using early returns or a mapping. Example:
+
+def order_status_label(order):
+    if not order:
+        return &quot;unknown&quot;
+    if order.get(&quot;returned&quot;):
+        return &quot;returned&quot;
+    if order.get(&quot;delivered&quot;):
+        return &quot;delivered&quot;
+    if order.get(&quot;shipped&quot;):
+        return &quot;shipped&quot;
+    if order.get(&quot;paid&quot;):
+        return &quot;paid&quot;
+    return &quot;pending&quot;</pre></dd>
+<dt>Source</dt><dd>ruff</dd>
+</dl></div><div class="finding" id="ruff-0b71f6df60">
+<h3>ruff-0b71f6df60: Local variable `count` is assigned to but never used</h3>
+<div>code_smell | <span class="badge minor">minor</span> | confidence 0.95 · new</div>
+<dl>
+<dt>Location</dt><dd><code>shop/reports.py, line 41</code></dd>
+<dt>Evidence</dt><dd><pre>    count = 0</pre></dd>
+<dt>Explanation</dt><dd>Local variable `count` is assigned to but never used
+
+Validation (confirmed, confidence 0.95, reachable): Line 41 assigns &#x27;count = 0&#x27; but &#x27;count&#x27; is never used afterwards, indicating unused variable.</dd>
+<dt>Reference</dt><dd>F841</dd>
+<dt>Suggested fix</dt><dd><pre>Remove the line &#x27;count = 0&#x27; from the function &#x27;monthly_total&#x27;.</pre></dd>
+<dt>Source</dt><dd>ruff</dd>
 </dl></div><div class="finding" id="ruff-8795c20f74">
 <h3>ruff-8795c20f74: Comparison to `None` should be `cond is None`</h3>
 <div>code_smell | <span class="badge info">info</span> | confidence 1.00 · new</div>
@@ -262,63 +336,9 @@ Validation (confirmed, confidence 1.00, reachable): Line 44 returns from the fun
 <dt>Evidence</dt><dd><pre>    if coupon == None:</pre></dd>
 <dt>Explanation</dt><dd>Comparison to `None` should be `cond is None`
 
-Validation (confirmed, confidence 1.00, reachable): Line 46 uses &#x27;if coupon == None:&#x27; which should be &#x27;if coupon is None:&#x27; as per Python style guidelines.</dd>
+Validation (confirmed, confidence 1.00, reachable): Line 46 uses &#x27;if coupon == None:&#x27; which should be &#x27;if coupon is None:&#x27; for idiomatic Python.</dd>
 <dt>Reference</dt><dd>E711</dd>
 <dt>Suggested fix</dt><dd><pre>Replace with `cond is None`</pre></dd>
-<dt>Source</dt><dd>ruff</dd>
-</dl></div><div class="finding" id="ruff-d9f543ea21">
-<h3>ruff-d9f543ea21: Ambiguous variable name: `l`</h3>
-<div>code_smell | <span class="badge info">info</span> | confidence 1.00 · new</div>
-<dl>
-<dt>Location</dt><dd><code>shop/reports.py, line 13</code></dd>
-<dt>Evidence</dt><dd><pre>    l = [o[&quot;total&quot;] for o in orders]</pre></dd>
-<dt>Explanation</dt><dd>Ambiguous variable name: `l`
-
-Validation (confirmed, confidence 1.00, reachable): Line 13 uses variable name l which is ambiguous and discouraged by style guides.</dd>
-<dt>Reference</dt><dd>E741</dd>
-<dt>Suggested fix</dt><dd><pre>def average_order(orders):
-    totals = [o[&quot;total&quot;] for o in orders]
-    return sum(totals) / len(totals) if totals else 0</pre></dd>
-<dt>Source</dt><dd>ruff</dd>
-</dl></div><div class="finding" id="ruff-3dd3fa78d5">
-<h3>ruff-3dd3fa78d5: Too many parameters in function definition (8 &gt; 5)</h3>
-<div>code_smell | <span class="badge info">info</span> | confidence 1.00 · new</div>
-<dl>
-<dt>Location</dt><dd><code>shop/reports.py, line 17</code></dd>
-<dt>Evidence</dt><dd><pre>def build_report(title, orders, currency, include_tax, include_discounts, author, footer, fmt):</pre></dd>
-<dt>Explanation</dt><dd>Too many parameters in function definition (8 &gt; 5)
-
-Validation (confirmed, confidence 1.00, reachable): Line 17 defines build_report with 8 parameters, exceeding the recommended 5.</dd>
-<dt>Reference</dt><dd>PLR0913</dd>
-<dt>Suggested fix</dt><dd><pre>See https://docs.astral.sh/ruff/rules/too-many-parameters.</pre></dd>
-<dt>Source</dt><dd>ruff</dd>
-</dl></div><div class="finding" id="ruff-6ab51ae824">
-<h3>ruff-6ab51ae824: `order_status_label` is too complex (6 &gt; 5)</h3>
-<div>code_smell | <span class="badge info">info</span> | confidence 1.00 · new</div>
-<dl>
-<dt>Location</dt><dd><code>shop/reports.py, line 25</code></dd>
-<dt>Evidence</dt><dd><pre>def order_status_label(order):</pre></dd>
-<dt>Explanation</dt><dd>`order_status_label` is too complex (6 &gt; 5)
-
-Validation (confirmed, confidence 1.00, reachable): Lines 26-35 have nested if statements with depth 6, exceeding recommended complexity.</dd>
-<dt>Reference</dt><dd>C901</dd>
-<dt>Suggested fix</dt><dd><pre>See https://docs.astral.sh/ruff/rules/complex-structure.</pre></dd>
-<dt>Source</dt><dd>ruff</dd>
-</dl></div><div class="finding" id="ruff-0b71f6df60">
-<h3>ruff-0b71f6df60: Local variable `count` is assigned to but never used</h3>
-<div>code_smell | <span class="badge info">info</span> | confidence 1.00 · new</div>
-<dl>
-<dt>Location</dt><dd><code>shop/reports.py, line 41</code></dd>
-<dt>Evidence</dt><dd><pre>    count = 0</pre></dd>
-<dt>Explanation</dt><dd>Local variable `count` is assigned to but never used
-
-Validation (confirmed, confidence 1.00, reachable): Line 41 assigns count=0 but count is never used later in the function.</dd>
-<dt>Reference</dt><dd>F841</dd>
-<dt>Suggested fix</dt><dd><pre>def monthly_total(orders):
-    total = 0
-    for order in orders:
-        total += order[&quot;total&quot;]
-    return total</pre></dd>
 <dt>Source</dt><dd>ruff</dd>
 </dl></div><div class="finding" id="ruff-7ae1db0899">
 <h3>ruff-7ae1db0899: `json` imported but unused</h3>
@@ -328,59 +348,59 @@ Validation (confirmed, confidence 1.00, reachable): Line 41 assigns count=0 but 
 <dt>Evidence</dt><dd><pre>import json</pre></dd>
 <dt>Explanation</dt><dd>`json` imported but unused
 
-Validation (confirmed, confidence 1.00, reachable): Line 3 imports json but no usage is shown in the code snippet, so it is an unused import.</dd>
+Validation (confirmed, confidence 1.00, reachable, mitigation present): Line 3 imports json but it is unused in the shown code, which is a code smell.</dd>
 <dt>Reference</dt><dd>F401</dd>
-<dt>Suggested fix</dt><dd><pre>Remove the line &#x27;import json&#x27; from the code.</pre></dd>
+<dt>Suggested fix</dt><dd><pre>Remove the line: import json</pre></dd>
 <dt>Source</dt><dd>ruff</dd>
 </dl></div><h2>5. Suppressed findings</h2><p>None.</p><h2>6. Dependency and secret scan</h2>
 <h3>Vulnerable packages</h3>
 <table><thead><tr><th>Package</th><th>Where</th><th>Advisories</th><th>Fix</th></tr></thead><tbody><tr><td>Vulnerable dependency pyyaml 5.3.1</td><td><code>requirements.txt, line 1</code></td><td>PYSEC-2021-142</td><td>Upgrade pyyaml to 5.4 or later.</td></tr></tbody></table>
 <h3>Secrets (masked)</h3>
 <table><thead><tr><th>Finding</th><th>Where</th><th>Evidence (masked)</th></tr></thead><tbody><tr><td>A credential is hard-coded in source</td><td><code>shop/settings.py, line 8</code></td><td><code>DB_PASSWORD = &quot;****&quot;</code></td></tr><tr><td>A credential is hard-coded in source</td><td><code>shop/settings.py, line 9</code></td><td><code>PAYMENT_API_SECRET = &quot;****&quot;</code></td></tr></tbody></table><h2>7. Code quality</h2>
-<p>7 code smell(s): <code>shop/reports.py</code> 5, <code>shop/cart.py</code> 1, <code>shop/settings.py</code> 1.</p>
-<table><thead><tr><th>Id</th><th>Smell</th><th>Location</th><th>Severity</th></tr></thead><tbody><tr><td>LLM-f8e61fc38092</td><td>Unreachable code after return in monthly_total</td><td><code>shop/reports.py, lines 44 to 45</code></td><td><span class="badge minor">minor</span></td></tr><tr><td>ruff-8795c20f74</td><td>Comparison to `None` should be `cond is None`</td><td><code>shop/cart.py, line 46</code></td><td><span class="badge info">info</span></td></tr><tr><td>ruff-d9f543ea21</td><td>Ambiguous variable name: `l`</td><td><code>shop/reports.py, line 13</code></td><td><span class="badge info">info</span></td></tr><tr><td>ruff-3dd3fa78d5</td><td>Too many parameters in function definition (8 &gt; 5)</td><td><code>shop/reports.py, line 17</code></td><td><span class="badge info">info</span></td></tr><tr><td>ruff-6ab51ae824</td><td>`order_status_label` is too complex (6 &gt; 5)</td><td><code>shop/reports.py, line 25</code></td><td><span class="badge info">info</span></td></tr><tr><td>ruff-0b71f6df60</td><td>Local variable `count` is assigned to but never used</td><td><code>shop/reports.py, line 41</code></td><td><span class="badge info">info</span></td></tr><tr><td>ruff-7ae1db0899</td><td>`json` imported but unused</td><td><code>shop/settings.py, line 3</code></td><td><span class="badge info">info</span></td></tr></tbody></table><h2>8. Recommendations</h2>
+<p>6 code smell(s): <code>shop/reports.py</code> 4, <code>shop/cart.py</code> 1, <code>shop/settings.py</code> 1.</p>
+<table><thead><tr><th>Id</th><th>Smell</th><th>Location</th><th>Severity</th></tr></thead><tbody><tr><td>ruff-d9f543ea21</td><td>Ambiguous variable name: `l`</td><td><code>shop/reports.py, line 13</code></td><td><span class="badge minor">minor</span></td></tr><tr><td>ruff-3dd3fa78d5</td><td>Too many parameters in function definition (8 &gt; 5)</td><td><code>shop/reports.py, line 17</code></td><td><span class="badge minor">minor</span></td></tr><tr><td>ruff-6ab51ae824</td><td>`order_status_label` is too complex (6 &gt; 5)</td><td><code>shop/reports.py, line 25</code></td><td><span class="badge minor">minor</span></td></tr><tr><td>ruff-0b71f6df60</td><td>Local variable `count` is assigned to but never used</td><td><code>shop/reports.py, line 41</code></td><td><span class="badge minor">minor</span></td></tr><tr><td>ruff-8795c20f74</td><td>Comparison to `None` should be `cond is None`</td><td><code>shop/cart.py, line 46</code></td><td><span class="badge info">info</span></td></tr><tr><td>ruff-7ae1db0899</td><td>`json` imported but unused</td><td><code>shop/settings.py, line 3</code></td><td><span class="badge info">info</span></td></tr></tbody></table><h2>8. Recommendations</h2>
 <h3>Fix first: blocking (11)</h3><ol class="plan"><li><a href="#semgrep-59a29618b2">semgrep-59a29618b2</a> SQL statement built with string formatting (<code>shop/db.py:16</code>)</li><li><a href="#semgrep-f2c185793f">semgrep-f2c185793f</a> SQL statement built with string formatting (<code>shop/db.py:30</code>)</li><li><a href="#semgrep-a556156f6c">semgrep-a556156f6c</a> subprocess call with shell=True (<code>shop/ops.py:10</code>)</li><li><a href="#semgrep-6e4b921836">semgrep-6e4b921836</a> os.system with a built command string runs through the shell; input can inject commands (<code>shop/ops.py:15</code>)</li><li><a href="#semgrep-a1b7753f20">semgrep-a1b7753f20</a> pickle can run arbitrary code while loading (<code>shop/sessions.py:10</code>)</li><li><a href="#bandit-6acac250ee">bandit-6acac250ee</a> Use of weak MD5 hash for security (<code>shop/sessions.py:14</code>)</li><li><a href="#semgrep-f51c2a706d">semgrep-f51c2a706d</a> A credential is hard-coded in source (<code>shop/settings.py:8</code>)</li><li><a href="#semgrep-0ccae197f1">semgrep-0ccae197f1</a> A credential is hard-coded in source (<code>shop/settings.py:9</code>)</li><li><a href="#pip-audit-e4c3cd2a3c">pip-audit-e4c3cd2a3c</a> Vulnerable dependency pyyaml 5.3.1 (<code>requirements.txt:1</code>)</li><li><a href="#ruff-4918c89b9c">ruff-4918c89b9c</a> Do not use mutable data structures for parameter defaults (<code>shop/cart.py:4</code>)</li><li><a href="#LLM-9dcd4fb88a6a">LLM-9dcd4fb88a6a</a> Off-by-one error in cart_total function (<code>shop/cart.py:9</code>)</li></ol>
 <h3>Fix next: minor bugs, errors and vulnerabilities (1)</h3><ol class="plan"><li><a href="#ruff-da138dec82">ruff-da138dec82</a> Use a context manager for opening files (<code>shop/cart.py:17</code>)</li></ol>
-<h3>Backlog: code smells and info (7)</h3><ol class="plan"><li><a href="#LLM-f8e61fc38092">LLM-f8e61fc38092</a> Unreachable code after return in monthly_total (<code>shop/reports.py:44</code>)</li><li><a href="#ruff-8795c20f74">ruff-8795c20f74</a> Comparison to `None` should be `cond is None` (<code>shop/cart.py:46</code>)</li><li><a href="#ruff-d9f543ea21">ruff-d9f543ea21</a> Ambiguous variable name: `l` (<code>shop/reports.py:13</code>)</li><li><a href="#ruff-3dd3fa78d5">ruff-3dd3fa78d5</a> Too many parameters in function definition (8 &gt; 5) (<code>shop/reports.py:17</code>)</li><li><a href="#ruff-6ab51ae824">ruff-6ab51ae824</a> `order_status_label` is too complex (6 &gt; 5) (<code>shop/reports.py:25</code>)</li><li><a href="#ruff-0b71f6df60">ruff-0b71f6df60</a> Local variable `count` is assigned to but never used (<code>shop/reports.py:41</code>)</li><li><a href="#ruff-7ae1db0899">ruff-7ae1db0899</a> `json` imported but unused (<code>shop/settings.py:3</code>)</li></ol><h2>9. Validation record</h2>
+<h3>Backlog: code smells and info (6)</h3><ol class="plan"><li><a href="#ruff-d9f543ea21">ruff-d9f543ea21</a> Ambiguous variable name: `l` (<code>shop/reports.py:13</code>)</li><li><a href="#ruff-3dd3fa78d5">ruff-3dd3fa78d5</a> Too many parameters in function definition (8 &gt; 5) (<code>shop/reports.py:17</code>)</li><li><a href="#ruff-6ab51ae824">ruff-6ab51ae824</a> `order_status_label` is too complex (6 &gt; 5) (<code>shop/reports.py:25</code>)</li><li><a href="#ruff-0b71f6df60">ruff-0b71f6df60</a> Local variable `count` is assigned to but never used (<code>shop/reports.py:41</code>)</li><li><a href="#ruff-8795c20f74">ruff-8795c20f74</a> Comparison to `None` should be `cond is None` (<code>shop/cart.py:46</code>)</li><li><a href="#ruff-7ae1db0899">ruff-7ae1db0899</a> `json` imported but unused (<code>shop/settings.py:3</code>)</li></ol><h2>9. Validation record</h2>
 <p>Code Validation Agent: every candidate's evidence was matched against the file, then
 judged (true/false positive, severity, reachability) with the security knowledge base.</p>
-<table><thead><tr><th>Measure</th><th class="num">Value</th></tr></thead><tbody><tr><td>candidates</td><td class="num">19</td></tr><tr><td>validated</td><td class="num">19</td></tr><tr><td>rejected</td><td class="num">0</td></tr><tr><td>suppressed</td><td class="num">0</td></tr><tr><td>unverified</td><td class="num">0</td></tr><tr><td>llm_calls</td><td class="num">7</td></tr></tbody></table>
+<table><thead><tr><th>Measure</th><th class="num">Value</th></tr></thead><tbody><tr><td>candidates</td><td class="num">18</td></tr><tr><td>validated</td><td class="num">18</td></tr><tr><td>rejected</td><td class="num">0</td></tr><tr><td>suppressed</td><td class="num">0</td></tr><tr><td>unverified</td><td class="num">0</td></tr><tr><td>llm_calls</td><td class="num">7</td></tr></tbody></table>
 <p>Report Validation Agent: <b>approved</b> after 0 rebuild(s).
 Mechanical checks: report and finding shape, required fields, CWE/OWASP format and a
 reference on every finding, paths exist, lines in range, evidence matches the file,
 no duplicates, summary totals and change tags consistent. Judgement checks (LLM):
 explanation consistent with the evidence, fix appropriate, wording clear.</p>
-<ul><li>warning: <code>missing_reference</code> no CWE, OWASP or rule reference</li></ul><h2>Appendix</h2>
+<p>No defects in the approved report.</p><h2>Appendix</h2>
 <h3>Configuration</h3>
 <table><thead><tr><th>Setting</th><th>Value</th></tr></thead><tbody><tr><td>model</td><td>gpt-4.1-mini</td></tr><tr><td>scanner_prompt_version</td><td>v2</td></tr><tr><td>rag_top_k</td><td>4</td></tr><tr><td>gate_scope</td><td>changed</td></tr><tr><td>max_tokens_per_scan</td><td>400000</td></tr></tbody></table>
 <h3>Agent trace</h3>
-<table><thead><tr><th>Agent</th><th>Skill</th><th>Via</th><th class="num">ms</th><th class="num">Tokens</th></tr></thead><tbody><tr><td>scanner-agent</td><td>plan_scan</td><td>local</td><td class="num">36262</td><td class="num">0</td></tr><tr><td>scanner-agent</td><td>scan_files</td><td>local</td><td class="num">20938</td><td class="num">13465</td></tr><tr><td>scanner-agent</td><td>scan_files</td><td>local</td><td class="num">25857</td><td class="num">19987</td></tr><tr><td>scanner-agent</td><td>scan_files</td><td>local</td><td class="num">31499</td><td class="num">33486</td></tr><tr><td>validator-agent</td><td>validate_findings</td><td>local</td><td class="num">23516</td><td class="num">15858</td></tr><tr><td>report-agent</td><td>build_report</td><td>local</td><td class="num">2</td><td class="num">0</td></tr><tr><td>report-validator-agent</td><td>validate_report</td><td>local</td><td class="num">38047</td><td class="num">0</td></tr></tbody></table>
+<table><thead><tr><th>Agent</th><th>Skill</th><th>Via</th><th class="num">ms</th><th class="num">Tokens</th></tr></thead><tbody><tr><td>scanner-agent</td><td>plan_scan</td><td>local</td><td class="num">36232</td><td class="num">0</td></tr><tr><td>scanner-agent</td><td>scan_files</td><td>local</td><td class="num">23557</td><td class="num">21925</td></tr><tr><td>scanner-agent</td><td>scan_files</td><td>local</td><td class="num">28973</td><td class="num">24714</td></tr><tr><td>scanner-agent</td><td>scan_files</td><td>local</td><td class="num">31144</td><td class="num">34470</td></tr><tr><td>validator-agent</td><td>validate_findings</td><td>local</td><td class="num">22966</td><td class="num">15937</td></tr><tr><td>report-agent</td><td>build_report</td><td>local</td><td class="num">2</td><td class="num">0</td></tr><tr><td>report-validator-agent</td><td>validate_report</td><td>local</td><td class="num">36491</td><td class="num">0</td></tr></tbody></table>
 <h3>Limitations</h3>
 <ul><li>LLM results vary between runs; static-analysis findings are deterministic.</li>
 <li>Only the files listed in section 2 were reviewed; skipped files were not analysed by the LLM.</li>
 <li>Python only; findings are not proof of exploitability, and no code was executed.</li></ul>
 <h3>Raw JSON</h3>
 <details><summary>Show the report JSON (secrets masked)</summary><pre>{
- &quot;report_id&quot;: &quot;rpt-e44db2a34553&quot;,
+ &quot;report_id&quot;: &quot;rpt-6d1d2e0f908e&quot;,
  &quot;repo&quot;: &quot;seeded-repo&quot;,
- &quot;generated_at&quot;: &quot;2026-12-14T19:53:26+00:00&quot;,
+ &quot;generated_at&quot;: &quot;2026-12-14T20:21:06+00:00&quot;,
  &quot;scan_complete&quot;: true,
  &quot;summary&quot;: {
-  &quot;total&quot;: 19,
+  &quot;total&quot;: 18,
   &quot;by_severity&quot;: {
    &quot;critical&quot;: 8,
    &quot;major&quot;: 3,
-   &quot;minor&quot;: 2,
-   &quot;info&quot;: 6
+   &quot;minor&quot;: 5,
+   &quot;info&quot;: 2
   },
   &quot;by_category&quot;: {
    &quot;vulnerability&quot;: 9,
    &quot;bug&quot;: 3,
-   &quot;code_smell&quot;: 7,
+   &quot;code_smell&quot;: 6,
    &quot;error&quot;: 0
   },
   &quot;blocking&quot;: 11,
-  &quot;new&quot;: 19,
+  &quot;new&quot;: 18,
   &quot;existing&quot;: 0,
   &quot;fixed&quot;: 0,
   &quot;suppressed&quot;: 0
@@ -395,7 +415,7 @@ explanation consistent with the evidence, fix appropriate, wording clear.</p>
    &quot;start_line&quot;: 16,
    &quot;end_line&quot;: 16,
    &quot;evidence&quot;: &quot;        query = \&quot;SELECT id, name, email FROM users WHERE name = &#x27;%s&#x27;\&quot; % name&quot;,
-   &quot;explanation&quot;: &quot;SQL statement built with string formatting. Input that reaches it can change the query; use a parameterised query instead. Also reported by: bandit B608.\n\nValidation (confirmed, confidence 1.00, reachable): Line 16 uses string formatting to build the SQL query with untrusted input &#x27;name&#x27;, which is executed on line 17 without sanitization or parameterization, enabling SQL injection.&quot;,
+   &quot;explanation&quot;: &quot;SQL statement built with string formatting. Input that reaches it can change the query; use a parameterised query instead. Also reported by: bandit B608.\n\nValidation (confirmed, confidence 1.00, reachable): Line 16 uses unsafe string formatting to build an SQL query with untrusted input &#x27;name&#x27;, leading to SQL injection risk as confirmed by the direct execution at line 17 without parameterization.\n\nKnowledge sources: MITRE CWE: CWE-89: SQL Injection (https://cwe.mitre.org/data/definitions/89.html); OWASP Cheat Sheet Series - SQL Injection Prevention: Why SQL injection happens (https://cheatsheetseries.owasp.org/cheatsheets/SQL_Injection_Prevention_Cheat_Sheet.html)&quot;,
    &quot;rule_id&quot;: &quot;cg-python-sql-injection&quot;,
    &quot;cwe&quot;: &quot;CWE-89&quot;,
    &quot;owasp&quot;: &quot;A03:2021 Injection&quot;,
@@ -413,7 +433,7 @@ explanation consistent with the evidence, fix appropriate, wording clear.</p>
    &quot;start_line&quot;: 30,
    &quot;end_line&quot;: 30,
    &quot;evidence&quot;: &quot;        cursor.execute(f\&quot;SELECT id, name, price FROM products WHERE name LIKE &#x27;%{term}%&#x27;\&quot;)&quot;,
-   &quot;explanation&quot;: &quot;SQL statement built with string formatting. Input that reaches it can change the query; use a parameterised query instead. Also reported by: bandit B608.\n\nValidation (confirmed, confidence 1.00, reachable): Line 30 uses an f-string to build the SQL query with untrusted input &#x27;term&#x27;, which is executed without parameterization, enabling SQL injection.&quot;,
+   &quot;explanation&quot;: &quot;SQL statement built with string formatting. Input that reaches it can change the query; use a parameterised query instead. Also reported by: bandit B608.\n\nValidation (confirmed, confidence 1.00, reachable): Line 30 uses an f-string to build an SQL query with untrusted input &#x27;term&#x27;, which is executed directly, enabling SQL injection.\n\nKnowledge sources: MITRE CWE: CWE-89: SQL Injection (https://cwe.mitre.org/data/definitions/89.html); OWASP Cheat Sheet Series - SQL Injection Prevention: Why SQL injection happens (https://cheatsheetseries.owasp.org/cheatsheets/SQL_Injection_Prevention_Cheat_Sheet.html)&quot;,
    &quot;rule_id&quot;: &quot;cg-python-sql-injection&quot;,
    &quot;cwe&quot;: &quot;CWE-89&quot;,
    &quot;owasp&quot;: &quot;A03:2021 Injection&quot;,
@@ -431,7 +451,7 @@ explanation consistent with the evidence, fix appropriate, wording clear.</p>
    &quot;start_line&quot;: 10,
    &quot;end_line&quot;: 10,
    &quot;evidence&quot;: &quot;    result = subprocess.run(f\&quot;ping -c 1 {host}\&quot;, shell=True, capture_output=True, text=True)&quot;,
-   &quot;explanation&quot;: &quot;subprocess call with shell=True. Any input in the command can run extra shell commands; pass an argument list without shell=True. Also reported by: bandit B602.\n\nValidation (confirmed, confidence 1.00, reachable): Line 10 uses subprocess.run with shell=True and an f-string including &#x27;host&#x27;, allowing shell injection if &#x27;host&#x27; is attacker-controlled.&quot;,
+   &quot;explanation&quot;: &quot;subprocess call with shell=True. Any input in the command can run extra shell commands; pass an argument list without shell=True. Also reported by: bandit B602.\n\nValidation (confirmed, confidence 1.00, reachable): Line 10 uses subprocess.run with shell=True and untrusted input &#x27;host&#x27; in the command string, enabling command injection.\n\nKnowledge sources: MITRE CWE: CWE-78: OS Command Injection (https://cwe.mitre.org/data/definitions/78.html); OWASP Cheat Sheet Series - OS Command Injection Defense: Defence 2: run the program directly with an argument list (https://cheatsheetseries.owasp.org/cheatsheets/OS_Command_Injection_Defense_Cheat_Sheet.html)&quot;,
    &quot;rule_id&quot;: &quot;cg-python-subprocess-shell&quot;,
    &quot;cwe&quot;: &quot;CWE-78&quot;,
    &quot;owasp&quot;: &quot;A03:2021 Injection&quot;,
@@ -449,7 +469,7 @@ explanation consistent with the evidence, fix appropriate, wording clear.</p>
    &quot;start_line&quot;: 15,
    &quot;end_line&quot;: 15,
    &quot;evidence&quot;: &quot;    return os.system(\&quot;tar czf \&quot; + BACKUP_DIR + \&quot;/backup.tgz \&quot; + path)&quot;,
-   &quot;explanation&quot;: &quot;os.system with a built command string runs through the shell; input can inject commands. Use subprocess.run with an argument list. Also reported by: bandit B605.\n\nValidation (confirmed, confidence 1.00, reachable): Line 15 uses os.system with a concatenated command string including &#x27;path&#x27;, which can lead to shell injection if &#x27;path&#x27; is attacker-controlled.&quot;,
+   &quot;explanation&quot;: &quot;os.system with a built command string runs through the shell; input can inject commands. Use subprocess.run with an argument list. Also reported by: bandit B605.\n\nValidation (confirmed, confidence 1.00, reachable): Line 15 uses os.system with a command string built from untrusted &#x27;path&#x27; and BACKUP_DIR, enabling command injection.\n\nKnowledge sources: MITRE CWE: CWE-78: OS Command Injection (https://cwe.mitre.org/data/definitions/78.html); OWASP Cheat Sheet Series - OS Command Injection Defense: Defence 2: run the program directly with an argument list (https://cheatsheetseries.owasp.org/cheatsheets/OS_Command_Injection_Defense_Cheat_Sheet.html)&quot;,
    &quot;rule_id&quot;: &quot;cg-python-os-system&quot;,
    &quot;cwe&quot;: &quot;CWE-78&quot;,
    &quot;owasp&quot;: &quot;A03:2021 Injection&quot;,
@@ -467,7 +487,7 @@ explanation consistent with the evidence, fix appropriate, wording clear.</p>
    &quot;start_line&quot;: 10,
    &quot;end_line&quot;: 10,
    &quot;evidence&quot;: &quot;    return pickle.loads(data)&quot;,
-   &quot;explanation&quot;: &quot;pickle can run arbitrary code while loading. Never unpickle data that a user can influence; use JSON or a signed format. Also reported by: bandit B301.\n\nValidation (confirmed, confidence 1.00, reachable): Line 10 calls pickle.loads on data derived from cookie_value, which is untrusted input, enabling arbitrary code execution.&quot;,
+   &quot;explanation&quot;: &quot;pickle can run arbitrary code while loading. Never unpickle data that a user can influence; use JSON or a signed format. Also reported by: bandit B301.\n\nValidation (confirmed, confidence 1.00, reachable): Line 10 calls pickle.loads on data derived from cookie_value, which is untrusted user input, enabling arbitrary code execution.\n\nKnowledge sources: MITRE CWE: CWE-502: Deserialization of Untrusted Data (https://cwe.mitre.org/data/definitions/502.html)&quot;,
    &quot;rule_id&quot;: &quot;cg-python-pickle-load&quot;,
    &quot;cwe&quot;: &quot;CWE-502&quot;,
    &quot;owasp&quot;: &quot;A08:2021 Software and Data Integrity Failures&quot;,
@@ -485,7 +505,7 @@ explanation consistent with the evidence, fix appropriate, wording clear.</p>
    &quot;start_line&quot;: 14,
    &quot;end_line&quot;: 14,
    &quot;evidence&quot;: &quot;    return hashlib.md5(password.encode()).hexdigest()&quot;,
-   &quot;explanation&quot;: &quot;Use of weak MD5 hash for security. Consider usedforsecurity=False (bandit confidence: high) Also reported by: semgrep cg-python-weak-hash.\n\nValidation (confirmed, confidence 1.00, reachable): Line 14 uses hashlib.md5 to hash passwords, which is a known weak hash function and insecure for password hashing.&quot;,
+   &quot;explanation&quot;: &quot;Use of weak MD5 hash for security. Consider usedforsecurity=False (bandit confidence: high) Also reported by: semgrep cg-python-weak-hash.\n\nValidation (confirmed, confidence 1.00, reachable): Line 14 uses hashlib.md5 to hash passwords, which is a known weak hash function unsuitable for password security.\n\nKnowledge sources: MITRE CWE: CWE-327: Use of a Broken or Risky Cryptographic Algorithm (https://cwe.mitre.org/data/definitions/327.html)&quot;,
    &quot;rule_id&quot;: &quot;B324&quot;,
    &quot;cwe&quot;: &quot;CWE-327&quot;,
    &quot;owasp&quot;: &quot;A02:2021 Cryptographic Failures&quot;,
@@ -503,11 +523,11 @@ explanation consistent with the evidence, fix appropriate, wording clear.</p>
    &quot;start_line&quot;: 8,
    &quot;end_line&quot;: 8,
    &quot;evidence&quot;: &quot;DB_PASSWORD = ****&quot;****\&quot;&quot;,
-   &quot;explanation&quot;: &quot;A credential is hard-coded in source. Anyone with the code has it, and it cannot be rotated without a release. Load it from Key Vault or the environment. Also reported by: bandit B105.\n\nValidation (confirmed, confidence 1.00, reachable): Line 8 shows DB_PASSWORD assigned a hard-coded string literal, which matches the description of hard-coded credentials vulnerability.&quot;,
+   &quot;explanation&quot;: &quot;A credential is hard-coded in source. Anyone with the code has it, and it cannot be rotated without a release. Load it from Key Vault or the environment. Also reported by: bandit B105.\n\nValidation (confirmed, confidence 1.00, reachable): Line 8 shows DB_PASSWORD assigned a hard-coded string literal, which matches the description of hard-coded credentials vulnerability.\n\nKnowledge sources: MITRE CWE: CWE-798: Use of Hard-coded Credentials (https://cwe.mitre.org/data/definitions/798.html); OWASP Cheat Sheet Series - Secrets Management: The problem with hard-coded secrets (https://cheatsheetseries.owasp.org/cheatsheets/Secrets_Management_Cheat_Sheet.html)&quot;,
    &quot;rule_id&quot;: &quot;cg-python-hardcoded-secret&quot;,
    &quot;cwe&quot;: &quot;CWE-798&quot;,
    &quot;owasp&quot;: &quot;A07:2021 Identification and Authentication Failures&quot;,
-   &quot;suggested_fix&quot;: &quot;Replace the hard-coded password with loading from environment variable, e.g., DB_PASSWORD = os.environ[\&quot;SHOP_DB_PASSWORD\&quot;]&quot;,
+   &quot;suggested_fix&quot;: &quot;Remove the literal, read the value at runtime from Key Vault or an environment variable (for example API_KEY = os.environ[\&quot;API_KEY\&quot;]), and rotate the exposed secret because it stays in git history.&quot;,
    &quot;source&quot;: &quot;semgrep&quot;,
    &quot;confidence&quot;: 1.0,
    &quot;validated&quot;: true
@@ -521,11 +541,11 @@ explanation consistent with the evidence, fix appropriate, wording clear.</p>
    &quot;start_line&quot;: 9,
    &quot;end_line&quot;: 9,
    &quot;evidence&quot;: &quot;PAYMENT_API_SECRET = ****&quot;****\&quot;&quot;,
-   &quot;explanation&quot;: &quot;A credential is hard-coded in source. Anyone with the code has it, and it cannot be rotated without a release. Load it from Key Vault or the environment. Also reported by: bandit B105, gitleaks generic-api-key.\n\nValidation (confirmed, confidence 1.00, reachable): Line 9 shows PAYMENT_API_SECRET assigned a hard-coded string literal, which matches the description of hard-coded credentials vulnerability.&quot;,
+   &quot;explanation&quot;: &quot;A credential is hard-coded in source. Anyone with the code has it, and it cannot be rotated without a release. Load it from Key Vault or the environment. Also reported by: bandit B105, gitleaks generic-api-key.\n\nValidation (confirmed, confidence 1.00, reachable): Line 9 shows PAYMENT_API_SECRET assigned a hard-coded string literal, which matches the description of hard-coded credentials vulnerability.\n\nKnowledge sources: MITRE CWE: CWE-798: Use of Hard-coded Credentials (https://cwe.mitre.org/data/definitions/798.html); OWASP Cheat Sheet Series - Secrets Management: The problem with hard-coded secrets (https://cheatsheetseries.owasp.org/cheatsheets/Secrets_Management_Cheat_Sheet.html)&quot;,
    &quot;rule_id&quot;: &quot;cg-python-hardcoded-secret&quot;,
    &quot;cwe&quot;: &quot;CWE-798&quot;,
    &quot;owasp&quot;: &quot;A07:2021 Identification and Authentication Failures&quot;,
-   &quot;suggested_fix&quot;: &quot;Replace the hard-coded secret with loading from environment variable, e.g., PAYMENT_API_SECRET = os.environ[\&quot;SHOP_PAYMENT_API_SECRET\&quot;]&quot;,
+   &quot;suggested_fix&quot;: &quot;Remove the literal, read the value at runtime from Key Vault or an environment variable (for example API_KEY = os.environ[\&quot;API_KEY\&quot;]), and rotate the exposed secret because it stays in git history.&quot;,
    &quot;source&quot;: &quot;semgrep&quot;,
    &quot;confidence&quot;: 1.0,
    &quot;validated&quot;: true
@@ -539,7 +559,7 @@ explanation consistent with the evidence, fix appropriate, wording clear.</p>
    &quot;start_line&quot;: 1,
    &quot;end_line&quot;: 1,
    &quot;evidence&quot;: &quot;PyYAML==5.3.1&quot;,
-   &quot;explanation&quot;: &quot;pyyaml 5.3.1 has known vulnerabilities: CVE-2020-14343, GHSA-8q59-q68h-6hv4, PYSEC-2021-142. A vulnerability was discovered in the PyYAML library in versions before 5.4, where it is susceptible to arbitrary code execution when it processes untrusted YAML files through the full_load method or with the FullLoader loader\n\nValidation (confirmed, confidence 1.00, reachable): Line 1 explicitly pins PyYAML to version 5.3.1, which is known to be vulnerable (CVE-2020-14343, PYSEC-2021-142). No mitigation or upgrade is shown in the snippet.&quot;,
+   &quot;explanation&quot;: &quot;pyyaml 5.3.1 has known vulnerabilities: CVE-2020-14343, GHSA-8q59-q68h-6hv4, PYSEC-2021-142. A vulnerability was discovered in the PyYAML library in versions before 5.4, where it is susceptible to arbitrary code execution when it processes untrusted YAML files through the full_load method or with the FullLoader loader\n\nValidation (confirmed, confidence 1.00, reachable): Line 1 pins PyYAML to 5.3.1, which is vulnerable to arbitrary code execution via full_load as per the CVE and advisory cited. No mitigation or upgrade is shown in the code.\n\nKnowledge sources: MITRE CWE: CWE-1395: Dependency on Vulnerable Third-Party Component (https://cwe.mitre.org/data/definitions/1395.html); CodeGuardian remediation patterns: Fix: unsafe YAML loading (Python)&quot;,
    &quot;rule_id&quot;: &quot;PYSEC-2021-142&quot;,
    &quot;cwe&quot;: &quot;CWE-1395&quot;,
    &quot;owasp&quot;: &quot;A06:2021 Vulnerable and Outdated Components&quot;,
@@ -557,7 +577,7 @@ explanation consistent with the evidence, fix appropriate, wording clear.</p>
    &quot;start_line&quot;: 4,
    &quot;end_line&quot;: 4,
    &quot;evidence&quot;: &quot;def add_item(item, cart=[]):&quot;,
-   &quot;explanation&quot;: &quot;Do not use mutable data structures for parameter defaults\n\nValidation (confirmed, confidence 1.00, reachable): Line 4 defines add_item with cart=[] as default, which is mutable and shared across calls, causing data leakage between calls.&quot;,
+   &quot;explanation&quot;: &quot;Do not use mutable data structures for parameter defaults\n\nValidation (confirmed, confidence 1.00, reachable): Line 4 defines add_item with cart=[] as default, which is mutable and shared across calls, causing unintended side effects.\n\nKnowledge sources: MITRE CWE: CWE-1188: Mutable Default Argument (insecure default initialisation) (https://cwe.mitre.org/data/definitions/1188.html)&quot;,
    &quot;rule_id&quot;: &quot;B006&quot;,
    &quot;cwe&quot;: &quot;CWE-1188&quot;,
    &quot;owasp&quot;: null,
@@ -575,7 +595,7 @@ explanation consistent with the evidence, fix appropriate, wording clear.</p>
    &quot;start_line&quot;: 9,
    &quot;end_line&quot;: 13,
    &quot;evidence&quot;: &quot;def cart_total(items):\n    total = 0\n    for i in range(len(items) + 1):\n        total += items[i][\&quot;price\&quot;] * items[i][\&quot;qty\&quot;]\n    return total&quot;,
-   &quot;explanation&quot;: &quot;The loop iterates from 0 to len(items) inclusive, causing an IndexError on the last iteration because items[len(items)] is out of range. This is an off-by-one error. The loop should iterate over the indices 0 to len(items)-1 or better iterate directly over the items.\n\nReferences: https://cwe.mitre.org/data/definitions/193.html; https://docs.python.org/3/library/security_warnings.html\n\nValidation (confirmed, confidence 1.00, reachable): Lines 9-13 show the loop iterating to len(items)+1 and accessing items[i], causing IndexError on last iteration.&quot;,
+   &quot;explanation&quot;: &quot;The loop in cart_total iterates from 0 to len(items) inclusive, which causes an IndexError because it tries to access items[len(items)], which is out of range. This is an off-by-one error. The loop should iterate only up to len(items) - 1 or better, iterate directly over the items.\n\nReferences: https://cwe.mitre.org/data/definitions/193.html; https://docs.python.org/3/library/security_warnings.html\n\nValidation (confirmed, confidence 1.00, reachable): Lines 9-13 show a loop from 0 to len(items) inclusive, causing out-of-range access at line 12.\n\nKnowledge sources: MITRE CWE: CWE-193: Off-by-one Error (https://cwe.mitre.org/data/definitions/193.html); CodeGuardian remediation patterns: Fix: off-by-one loop and mutable default (Python)&quot;,
    &quot;rule_id&quot;: &quot;llm-review&quot;,
    &quot;cwe&quot;: &quot;CWE-193&quot;,
    &quot;owasp&quot;: null,
@@ -593,31 +613,85 @@ explanation consistent with the evidence, fix appropriate, wording clear.</p>
    &quot;start_line&quot;: 17,
    &quot;end_line&quot;: 17,
    &quot;evidence&quot;: &quot;    f = open(path)&quot;,
-   &quot;explanation&quot;: &quot;Use a context manager for opening files\n\nValidation (confirmed, confidence 1.00, reachable): Line 17 opens the file without a context manager or close call, risking resource leaks.&quot;,
+   &quot;explanation&quot;: &quot;Use a context manager for opening files\n\nValidation (confirmed, confidence 1.00, reachable): Line 17 opens a file without a context manager or close call, risking resource leaks.\n\nKnowledge sources: MITRE CWE: CWE-772: Missing Release of Resource after Effective Lifetime (https://cwe.mitre.org/data/definitions/772.html)&quot;,
    &quot;rule_id&quot;: &quot;SIM115&quot;,
    &quot;cwe&quot;: &quot;CWE-775&quot;,
-   &quot;owasp&quot;: &quot;A01:2021&quot;,
+   &quot;owasp&quot;: null,
    &quot;suggested_fix&quot;: &quot;See https://docs.astral.sh/ruff/rules/open-file-without-context-manager.&quot;,
    &quot;source&quot;: &quot;ruff&quot;,
    &quot;confidence&quot;: 1.0,
    &quot;validated&quot;: true
   },
   {
-   &quot;id&quot;: &quot;LLM-f8e61fc38092&quot;,
+   &quot;id&quot;: &quot;ruff-d9f543ea21&quot;,
    &quot;category&quot;: &quot;code_smell&quot;,
    &quot;severity&quot;: &quot;minor&quot;,
-   &quot;title&quot;: &quot;Unreachable code after return in monthly_total&quot;,
+   &quot;title&quot;: &quot;Ambiguous variable name: `l`&quot;,
    &quot;file_path&quot;: &quot;shop/reports.py&quot;,
-   &quot;start_line&quot;: 44,
-   &quot;end_line&quot;: 45,
-   &quot;evidence&quot;: &quot;    return total\n    print(\&quot;monthly total computed\&quot;)&quot;,
-   &quot;explanation&quot;: &quot;The `print` statement after the `return` in `monthly_total` is unreachable and will never execute. This is dead code and should be removed.\n\nValidation (confirmed, confidence 1.00, reachable): Line 44 returns from the function, so line 45 print statement is unreachable dead code.&quot;,
-   &quot;rule_id&quot;: &quot;llm-review&quot;,
+   &quot;start_line&quot;: 13,
+   &quot;end_line&quot;: 13,
+   &quot;evidence&quot;: &quot;    l = [o[\&quot;total\&quot;] for o in orders]&quot;,
+   &quot;explanation&quot;: &quot;Ambiguous variable name: `l`\n\nValidation (confirmed, confidence 0.95, reachable): Line 13 uses &#x27;l&#x27; as a variable name which is ambiguous and can reduce code readability.&quot;,
+   &quot;rule_id&quot;: &quot;E741&quot;,
    &quot;cwe&quot;: null,
    &quot;owasp&quot;: null,
-   &quot;suggested_fix&quot;: &quot;Remove the unreachable `print` statement:\n\n    def monthly_total(orders):\n        total = 0\n        for order in orders:\n            total += order[\&quot;total\&quot;]\n        return total&quot;,
-   &quot;source&quot;: &quot;llm&quot;,
-   &quot;confidence&quot;: 1.0,
+   &quot;suggested_fix&quot;: &quot;Change variable name &#x27;l&#x27; to a more descriptive name such as &#x27;totals&#x27;. For example: totals = [o[\&quot;total\&quot;] for o in orders]&quot;,
+   &quot;source&quot;: &quot;ruff&quot;,
+   &quot;confidence&quot;: 0.95,
+   &quot;validated&quot;: true
+  },
+  {
+   &quot;id&quot;: &quot;ruff-3dd3fa78d5&quot;,
+   &quot;category&quot;: &quot;code_smell&quot;,
+   &quot;severity&quot;: &quot;minor&quot;,
+   &quot;title&quot;: &quot;Too many parameters in function definition (8 &gt; 5)&quot;,
+   &quot;file_path&quot;: &quot;shop/reports.py&quot;,
+   &quot;start_line&quot;: 17,
+   &quot;end_line&quot;: 17,
+   &quot;evidence&quot;: &quot;def build_report(title, orders, currency, include_tax, include_discounts, author, footer, fmt):&quot;,
+   &quot;explanation&quot;: &quot;Too many parameters in function definition (8 &gt; 5)\n\nValidation (confirmed, confidence 0.95, reachable): Line 17 defines &#x27;build_report&#x27; with 8 parameters, exceeding the recommended limit of 5, which is a code smell.&quot;,
+   &quot;rule_id&quot;: &quot;PLR0913&quot;,
+   &quot;cwe&quot;: null,
+   &quot;owasp&quot;: null,
+   &quot;suggested_fix&quot;: &quot;Refactor &#x27;build_report&#x27; to reduce parameters, for example by grouping related parameters into dictionaries or objects. Example:\n\ndef build_report(title, orders, currency, options):\n    include_tax = options.get(&#x27;include_tax&#x27;)\n    include_discounts = options.get(&#x27;include_discounts&#x27;)\n    author = options.get(&#x27;author&#x27;)\n    footer = options.get(&#x27;footer&#x27;)\n    fmt = options.get(&#x27;fmt&#x27;)\n    # rest of the function unchanged&quot;,
+   &quot;source&quot;: &quot;ruff&quot;,
+   &quot;confidence&quot;: 0.95,
+   &quot;validated&quot;: true
+  },
+  {
+   &quot;id&quot;: &quot;ruff-6ab51ae824&quot;,
+   &quot;category&quot;: &quot;code_smell&quot;,
+   &quot;severity&quot;: &quot;minor&quot;,
+   &quot;title&quot;: &quot;`order_status_label` is too complex (6 &gt; 5)&quot;,
+   &quot;file_path&quot;: &quot;shop/reports.py&quot;,
+   &quot;start_line&quot;: 25,
+   &quot;end_line&quot;: 25,
+   &quot;evidence&quot;: &quot;def order_status_label(order):&quot;,
+   &quot;explanation&quot;: &quot;`order_status_label` is too complex (6 &gt; 5)\n\nValidation (confirmed, confidence 0.95, reachable): Line 25 defines &#x27;order_status_label&#x27; with nested if statements exceeding complexity threshold of 5, making it too complex.&quot;,
+   &quot;rule_id&quot;: &quot;C901&quot;,
+   &quot;cwe&quot;: null,
+   &quot;owasp&quot;: null,
+   &quot;suggested_fix&quot;: &quot;Refactor &#x27;order_status_label&#x27; to reduce nesting, for example using early returns or a mapping. Example:\n\ndef order_status_label(order):\n    if not order:\n        return \&quot;unknown\&quot;\n    if order.get(\&quot;returned\&quot;):\n        return \&quot;returned\&quot;\n    if order.get(\&quot;delivered\&quot;):\n        return \&quot;delivered\&quot;\n    if order.get(\&quot;shipped\&quot;):\n        return \&quot;shipped\&quot;\n    if order.get(\&quot;paid\&quot;):\n        return \&quot;paid\&quot;\n    return \&quot;pending\&quot;&quot;,
+   &quot;source&quot;: &quot;ruff&quot;,
+   &quot;confidence&quot;: 0.95,
+   &quot;validated&quot;: true
+  },
+  {
+   &quot;id&quot;: &quot;ruff-0b71f6df60&quot;,
+   &quot;category&quot;: &quot;code_smell&quot;,
+   &quot;severity&quot;: &quot;minor&quot;,
+   &quot;title&quot;: &quot;Local variable `count` is assigned to but never used&quot;,
+   &quot;file_path&quot;: &quot;shop/reports.py&quot;,
+   &quot;start_line&quot;: 41,
+   &quot;end_line&quot;: 41,
+   &quot;evidence&quot;: &quot;    count = 0&quot;,
+   &quot;explanation&quot;: &quot;Local variable `count` is assigned to but never used\n\nValidation (confirmed, confidence 0.95, reachable): Line 41 assigns &#x27;count = 0&#x27; but &#x27;count&#x27; is never used afterwards, indicating unused variable.&quot;,
+   &quot;rule_id&quot;: &quot;F841&quot;,
+   &quot;cwe&quot;: null,
+   &quot;owasp&quot;: null,
+   &quot;suggested_fix&quot;: &quot;Remove the line &#x27;count = 0&#x27; from the function &#x27;monthly_total&#x27;.&quot;,
+   &quot;source&quot;: &quot;ruff&quot;,
+   &quot;confidence&quot;: 0.95,
    &quot;validated&quot;: true
   },
   {
@@ -629,83 +703,11 @@ explanation consistent with the evidence, fix appropriate, wording clear.</p>
    &quot;start_line&quot;: 46,
    &quot;end_line&quot;: 46,
    &quot;evidence&quot;: &quot;    if coupon == None:&quot;,
-   &quot;explanation&quot;: &quot;Comparison to `None` should be `cond is None`\n\nValidation (confirmed, confidence 1.00, reachable): Line 46 uses &#x27;if coupon == None:&#x27; which should be &#x27;if coupon is None:&#x27; as per Python style guidelines.&quot;,
+   &quot;explanation&quot;: &quot;Comparison to `None` should be `cond is None`\n\nValidation (confirmed, confidence 1.00, reachable): Line 46 uses &#x27;if coupon == None:&#x27; which should be &#x27;if coupon is None:&#x27; for idiomatic Python.&quot;,
    &quot;rule_id&quot;: &quot;E711&quot;,
    &quot;cwe&quot;: null,
    &quot;owasp&quot;: null,
    &quot;suggested_fix&quot;: &quot;Replace with `cond is None`&quot;,
-   &quot;source&quot;: &quot;ruff&quot;,
-   &quot;confidence&quot;: 1.0,
-   &quot;validated&quot;: true
-  },
-  {
-   &quot;id&quot;: &quot;ruff-d9f543ea21&quot;,
-   &quot;category&quot;: &quot;code_smell&quot;,
-   &quot;severity&quot;: &quot;info&quot;,
-   &quot;title&quot;: &quot;Ambiguous variable name: `l`&quot;,
-   &quot;file_path&quot;: &quot;shop/reports.py&quot;,
-   &quot;start_line&quot;: 13,
-   &quot;end_line&quot;: 13,
-   &quot;evidence&quot;: &quot;    l = [o[\&quot;total\&quot;] for o in orders]&quot;,
-   &quot;explanation&quot;: &quot;Ambiguous variable name: `l`\n\nValidation (confirmed, confidence 1.00, reachable): Line 13 uses variable name l which is ambiguous and discouraged by style guides.&quot;,
-   &quot;rule_id&quot;: &quot;E741&quot;,
-   &quot;cwe&quot;: null,
-   &quot;owasp&quot;: null,
-   &quot;suggested_fix&quot;: &quot;def average_order(orders):\n    totals = [o[\&quot;total\&quot;] for o in orders]\n    return sum(totals) / len(totals) if totals else 0&quot;,
-   &quot;source&quot;: &quot;ruff&quot;,
-   &quot;confidence&quot;: 1.0,
-   &quot;validated&quot;: true
-  },
-  {
-   &quot;id&quot;: &quot;ruff-3dd3fa78d5&quot;,
-   &quot;category&quot;: &quot;code_smell&quot;,
-   &quot;severity&quot;: &quot;info&quot;,
-   &quot;title&quot;: &quot;Too many parameters in function definition (8 &gt; 5)&quot;,
-   &quot;file_path&quot;: &quot;shop/reports.py&quot;,
-   &quot;start_line&quot;: 17,
-   &quot;end_line&quot;: 17,
-   &quot;evidence&quot;: &quot;def build_report(title, orders, currency, include_tax, include_discounts, author, footer, fmt):&quot;,
-   &quot;explanation&quot;: &quot;Too many parameters in function definition (8 &gt; 5)\n\nValidation (confirmed, confidence 1.00, reachable): Line 17 defines build_report with 8 parameters, exceeding the recommended 5.&quot;,
-   &quot;rule_id&quot;: &quot;PLR0913&quot;,
-   &quot;cwe&quot;: null,
-   &quot;owasp&quot;: null,
-   &quot;suggested_fix&quot;: &quot;See https://docs.astral.sh/ruff/rules/too-many-parameters.&quot;,
-   &quot;source&quot;: &quot;ruff&quot;,
-   &quot;confidence&quot;: 1.0,
-   &quot;validated&quot;: true
-  },
-  {
-   &quot;id&quot;: &quot;ruff-6ab51ae824&quot;,
-   &quot;category&quot;: &quot;code_smell&quot;,
-   &quot;severity&quot;: &quot;info&quot;,
-   &quot;title&quot;: &quot;`order_status_label` is too complex (6 &gt; 5)&quot;,
-   &quot;file_path&quot;: &quot;shop/reports.py&quot;,
-   &quot;start_line&quot;: 25,
-   &quot;end_line&quot;: 25,
-   &quot;evidence&quot;: &quot;def order_status_label(order):&quot;,
-   &quot;explanation&quot;: &quot;`order_status_label` is too complex (6 &gt; 5)\n\nValidation (confirmed, confidence 1.00, reachable): Lines 26-35 have nested if statements with depth 6, exceeding recommended complexity.&quot;,
-   &quot;rule_id&quot;: &quot;C901&quot;,
-   &quot;cwe&quot;: null,
-   &quot;owasp&quot;: null,
-   &quot;suggested_fix&quot;: &quot;See https://docs.astral.sh/ruff/rules/complex-structure.&quot;,
-   &quot;source&quot;: &quot;ruff&quot;,
-   &quot;confidence&quot;: 1.0,
-   &quot;validated&quot;: true
-  },
-  {
-   &quot;id&quot;: &quot;ruff-0b71f6df60&quot;,
-   &quot;category&quot;: &quot;code_smell&quot;,
-   &quot;severity&quot;: &quot;info&quot;,
-   &quot;title&quot;: &quot;Local variable `count` is assigned to but never used&quot;,
-   &quot;file_path&quot;: &quot;shop/reports.py&quot;,
-   &quot;start_line&quot;: 41,
-   &quot;end_line&quot;: 41,
-   &quot;evidence&quot;: &quot;    count = 0&quot;,
-   &quot;explanation&quot;: &quot;Local variable `count` is assigned to but never used\n\nValidation (confirmed, confidence 1.00, reachable): Line 41 assigns count=0 but count is never used later in the function.&quot;,
-   &quot;rule_id&quot;: &quot;F841&quot;,
-   &quot;cwe&quot;: null,
-   &quot;owasp&quot;: null,
-   &quot;suggested_fix&quot;: &quot;def monthly_total(orders):\n    total = 0\n    for order in orders:\n        total += order[\&quot;total\&quot;]\n    return total&quot;,
    &quot;source&quot;: &quot;ruff&quot;,
    &quot;confidence&quot;: 1.0,
    &quot;validated&quot;: true
@@ -719,11 +721,11 @@ explanation consistent with the evidence, fix appropriate, wording clear.</p>
    &quot;start_line&quot;: 3,
    &quot;end_line&quot;: 3,
    &quot;evidence&quot;: &quot;import json&quot;,
-   &quot;explanation&quot;: &quot;`json` imported but unused\n\nValidation (confirmed, confidence 1.00, reachable): Line 3 imports json but no usage is shown in the code snippet, so it is an unused import.&quot;,
+   &quot;explanation&quot;: &quot;`json` imported but unused\n\nValidation (confirmed, confidence 1.00, reachable, mitigation present): Line 3 imports json but it is unused in the shown code, which is a code smell.&quot;,
    &quot;rule_id&quot;: &quot;F401&quot;,
    &quot;cwe&quot;: null,
    &quot;owasp&quot;: null,
-   &quot;suggested_fix&quot;: &quot;Remove the line &#x27;import json&#x27; from the code.&quot;,
+   &quot;suggested_fix&quot;: &quot;Remove the line: import json&quot;,
    &quot;source&quot;: &quot;ruff&quot;,
    &quot;confidence&quot;: 1.0,
    &quot;validated&quot;: true
@@ -742,22 +744,21 @@ explanation consistent with the evidence, fix appropriate, wording clear.</p>
   &quot;ruff-4918c89b9c&quot;: &quot;new&quot;,
   &quot;LLM-9dcd4fb88a6a&quot;: &quot;new&quot;,
   &quot;ruff-da138dec82&quot;: &quot;new&quot;,
-  &quot;LLM-f8e61fc38092&quot;: &quot;new&quot;,
-  &quot;ruff-8795c20f74&quot;: &quot;new&quot;,
   &quot;ruff-d9f543ea21&quot;: &quot;new&quot;,
   &quot;ruff-3dd3fa78d5&quot;: &quot;new&quot;,
   &quot;ruff-6ab51ae824&quot;: &quot;new&quot;,
   &quot;ruff-0b71f6df60&quot;: &quot;new&quot;,
+  &quot;ruff-8795c20f74&quot;: &quot;new&quot;,
   &quot;ruff-7ae1db0899&quot;: &quot;new&quot;
  },
  &quot;fixed&quot;: [],
  &quot;suppressed&quot;: [],
- &quot;scan_id&quot;: &quot;scan-ab7cda9ba7cd&quot;,
+ &quot;scan_id&quot;: &quot;scan-3cfafef687e7&quot;,
  &quot;usage&quot;: {
-  &quot;input_tokens&quot;: 74860,
-  &quot;output_tokens&quot;: 7936,
-  &quot;llm_calls&quot;: 28,
-  &quot;tool_calls&quot;: 88
+  &quot;input_tokens&quot;: 88369,
+  &quot;output_tokens&quot;: 8677,
+  &quot;llm_calls&quot;: 32,
+  &quot;tool_calls&quot;: 99
  },
  &quot;mode&quot;: &quot;full&quot;,
  &quot;pr&quot;: null,
@@ -780,21 +781,21 @@ explanation consistent with the evidence, fix appropriate, wording clear.</p>
     &quot;tool&quot;: &quot;semgrep&quot;,
     &quot;status&quot;: &quot;ok&quot;,
     &quot;error&quot;: null,
-    &quot;seconds&quot;: 6.42,
+    &quot;seconds&quot;: 6.45,
     &quot;findings&quot;: 8
    },
    {
     &quot;tool&quot;: &quot;bandit&quot;,
     &quot;status&quot;: &quot;ok&quot;,
     &quot;error&quot;: null,
-    &quot;seconds&quot;: 1.16,
+    &quot;seconds&quot;: 1.23,
     &quot;findings&quot;: 8
    },
    {
     &quot;tool&quot;: &quot;pip-audit&quot;,
     &quot;status&quot;: &quot;ok&quot;,
     &quot;error&quot;: null,
-    &quot;seconds&quot;: 3.78,
+    &quot;seconds&quot;: 3.43,
     &quot;findings&quot;: 1
    },
    {
@@ -808,7 +809,7 @@ explanation consistent with the evidence, fix appropriate, wording clear.</p>
     &quot;tool&quot;: &quot;ruff&quot;,
     &quot;status&quot;: &quot;ok&quot;,
     &quot;error&quot;: null,
-    &quot;seconds&quot;: 0.03,
+    &quot;seconds&quot;: 0.02,
     &quot;findings&quot;: 8
    }
   ],
@@ -824,8 +825,8 @@ explanation consistent with the evidence, fix appropriate, wording clear.</p>
  },
  &quot;validation&quot;: {
   &quot;code_validation&quot;: {
-   &quot;candidates&quot;: 19,
-   &quot;validated&quot;: 19,
+   &quot;candidates&quot;: 18,
+   &quot;validated&quot;: 18,
    &quot;rejected&quot;: 0,
    &quot;suppressed&quot;: 0,
    &quot;unverified&quot;: 0,
@@ -834,15 +835,7 @@ explanation consistent with the evidence, fix appropriate, wording clear.</p>
   &quot;report_validation&quot;: {
    &quot;status&quot;: &quot;approved&quot;,
    &quot;rebuilds&quot;: 0,
-   &quot;defects&quot;: [
-    {
-     &quot;check&quot;: &quot;missing_reference&quot;,
-     &quot;level&quot;: &quot;warning&quot;,
-     &quot;finding_id&quot;: &quot;LLM-f8e61fc38092&quot;,
-     &quot;message&quot;: &quot;no CWE, OWASP or rule reference&quot;,
-     &quot;source&quot;: &quot;mechanical&quot;
-    }
-   ]
+   &quot;defects&quot;: []
   }
  },
  &quot;config&quot;: {

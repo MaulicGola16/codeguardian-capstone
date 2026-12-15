@@ -215,8 +215,9 @@ def render(app: str, spec: dict, a: argparse.Namespace, settings: dict[str, str]
     if app == "orchestrator" and a.public_url:
         env.append({"name": "PUBLIC_BASE_URL", "value": a.public_url})
     secrets = dict(spec.get("secrets", {}))
-    if a.appinsights and (app in AGENTS or app == "orchestrator"):
-        # metrics to Application Insights (Phase 13); created by infra/observability.sh
+    if a.appinsights:
+        # metrics to Application Insights (Phase 13; MCP servers since Phase 14), from the
+        # Key Vault secret infra/observability.sh creates
         secrets["APPLICATIONINSIGHTS_CONNECTION_STRING"] = kv("appinsights-connection-string")
     secret_names = sorted(set(secrets.values()) | {"acr-password"})
     env += [{"name": k, "secretRef": v} for k, v in secrets.items()]
@@ -307,7 +308,7 @@ def main() -> None:
     p.add_argument(
         "--appinsights",
         action="store_true",
-        help="wire the Key Vault secret appinsights-connection-string into agents and orchestrator",
+        help="wire the Key Vault secret appinsights-connection-string into every app",
     )
     a = p.parse_args()
     settings = read_env(Path(a.settings))

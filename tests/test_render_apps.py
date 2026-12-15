@@ -44,7 +44,7 @@ def test_only_orchestrator_is_external():
     assert external == ["orchestrator"]
 
 
-def test_appinsights_secret_only_when_asked_and_only_for_agents_and_orchestrator():
+def test_appinsights_secret_only_when_asked_then_for_every_app():
     without = rendered(False)
     assert all(
         "APPLICATIONINSIGHTS_CONNECTION_STRING" not in env_names(a) for a in without.values()
@@ -54,6 +54,6 @@ def test_appinsights_secret_only_when_asked_and_only_for_agents_and_orchestrator
     wired = {
         n for n, a in with_ai.items() if "APPLICATIONINSIGHTS_CONNECTION_STRING" in env_names(a)
     }
-    assert wired == render_apps.AGENTS | {"orchestrator"}
+    assert wired == set(render_apps.APPS)  # orchestrator, 5 agents and 3 MCP servers
     secrets = {s["name"] for s in with_ai["orchestrator"]["properties"]["configuration"]["secrets"]}
     assert "appinsights-connection-string" in secrets

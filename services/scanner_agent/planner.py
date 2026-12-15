@@ -106,12 +106,16 @@ def language_of(path: str) -> str | None:
     return LANGUAGES.get(PurePosixPath(path).suffix.lower())
 
 
-def source_files(paths: list[str]) -> list[str]:
-    """Source files the LLM can review, excluding vendored and generated folders."""
+def source_files(paths: list[str], deny: tuple[str, ...] | None = None) -> list[str]:
+    """Source files the LLM can review, excluding vendored and generated folders and files
+    on the LLM deny-list (secrets, keys, customer data: common/denylist.py)."""
+    from common.denylist import configured, is_denied
+
+    deny = configured() if deny is None else deny
     out = []
     for path in paths:
         parts = PurePosixPath(path).parts
-        if any(p in SKIP_DIRS for p in parts[:-1]):
+        if any(p in SKIP_DIRS for p in parts[:-1]) or is_denied(path, deny):
             continue
         if language_of(path) and not path.endswith((".min.js", ".d.ts")):
             out.append(path)

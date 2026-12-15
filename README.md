@@ -15,7 +15,7 @@ it, and plain code makes the merge decision.
 
 | Phase | What | Status |
 |---|---|---|
-| 1 | Azure foundation | In progress (Foundry and model deployments) |
+| 1 | Azure foundation | **Done**: Foundry (gpt-4.1-mini, text-embedding-3-small), AI Search, Cosmos DB, and (Phase 12) ACR, Log Analytics, Container Apps, storage, Key Vault, managed identity. The managed identity's role assignments could not be made (Contributor-only account), so services use keys from Key Vault; see `docs/security-review.md` |
 | 2 | Repository, environment, shared schema | **Done** |
 | 3 | MCP servers (repo, analysis, GitHub) | **Done**: static baseline 17/24 defects, 9/9 vulnerabilities, 0 false positives |
 | 4 | RAG knowledge base | **Done**: 106 chunks in Azure AI Search, retrieval test 10/10 (target 9/10) |
@@ -187,8 +187,9 @@ Defaults are in `common/config.py`; `.env.example` lists them with comments.
 | `REPORT_VALIDATOR_BACKEND` | `local` | report-validator-agent | `foundry` uses the Foundry-hosted agent (Phase 11A) |
 | `FOUNDRY_PROJECT_ENDPOINT`, `FOUNDRY_AGENT_ID`, `REPO_MCP_PUBLIC_URL` | - | report-validator-agent | Foundry project, agent, and a repo-mcp URL Foundry can reach |
 | `CHECKPOINT_PATH`, `REPORT_DIR` | `.state/…` | orchestrator | SQLite checkpoints; stored reports |
-| `APPLICATIONINSIGHTS_CONNECTION_STRING` | - (secret in Azure) | orchestrator, agents | Send metrics to Application Insights; no-op when empty |
+| `APPLICATIONINSIGHTS_CONNECTION_STRING` | - (secret in Azure) | all services | Send metrics to Application Insights; no-op when empty |
 | `LLM_PRICE_INPUT_PER_M`, `LLM_PRICE_OUTPUT_PER_M` | `0.40`, `1.60` | orchestrator, agents | USD per million tokens for the cost metric |
+| `LLM_DENY_PATTERNS` | secrets, keys, customer data | scanner, validator | Comma-separated globs of files never sent to the model (static tools still scan them); empty = off. Defaults in `common/denylist.py` |
 | `LOG_LEVEL` | `INFO` | all | JSON logs; secrets are masked |
 | `ORCHESTRATOR_ALLOW_LOCAL`, `ORCHESTRATOR_ALLOW_FAULTS` | off | orchestrator | Development only: local folders as sources, fault injection |
 | `FEEDBACK_API_TOKEN` | - (secret) | feedback API | Bearer token for developer feedback |
@@ -352,6 +353,17 @@ python scripts/demo.py scan                  # demo helper (Docker Compose): sca
   agent trace and the raw JSON. It is one printable page with no scripts, served with a
   restrictive Content-Security-Policy; every value is escaped and secrets are masked.
 - Sample reports: `evaluation/results/phase14/sample_report.{json,html,pdf}`.
+- Knowledge citations: a validated finding with a CWE cites the knowledge-base passages
+  the Code Validation Agent was given for that CWE ("Knowledge sources: …"), when the
+  knowledge base has passages tagged with it (up to 4 CWEs looked up per file).
+- LLM deny-list (`LLM_DENY_PATTERNS`): secrets, keys and customer-data files are never
+  sent to the model; static analysers still scan them and findings in them are
+  confirmed by evidence only.
+- MCP servers report tool-call counts and durations (`codeguardian.mcp.*`).
+- CI (`.github/workflows/ci.yml`): Ruff, pytest, Gitleaks over the full history and
+  pip-audit on every image's requirements, on each push and pull request.
+- Illustrated demo and operations guide (architecture, workflow, daily start-up, demo
+  steps with screenshots, troubleshooting): [`docs/guide/CodeGuardian_Demo_Guide.pdf`](docs/guide/CodeGuardian_Demo_Guide.pdf).
 - Design note: [`docs/design-note.md`](docs/design-note.md). Demo script (20 minutes,
   preparation, fallbacks, cleanup): [`docs/demo-script.md`](docs/demo-script.md).
 
