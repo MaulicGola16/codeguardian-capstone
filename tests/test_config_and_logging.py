@@ -3,7 +3,7 @@ import json
 import logging
 
 from common.config import Settings, get_settings
-from common.logging import JsonFormatter, mask_secrets, scan_id_var
+from common.logging import JsonFormatter, McpSessionCloseFilter, mask_secrets, scan_id_var
 
 
 def test_settings_defaults_without_env(monkeypatch, tmp_path):
@@ -75,3 +75,27 @@ def test_json_formatter_adds_scan_id_and_extras():
     assert line["scan_id"] == "scan-123"
     assert line["tool"] == "bandit" and line["files"] == 3
     assert "topsecretvalue" not in line["message"]
+
+
+def _record(name, msg, exc):
+    try:
+        raise exc
+    except Exception:
+        import sys
+
+        exc_info = sys.exc_info()
+    return logging.LogRecord(name, logging.ERROR, __file__, 1, msg, None, exc_info)
+
+
+def test_mcp_session_close_filter_drops_only_the_closed_stream_error():
+    import anyio
+
+    f = McpSessionCloseFilter()
+    sse = "Error in standalone SSE writer"
+    name = "mcp.server.streamable_http"
+    assert not f.filter(_record(name, sse, anyio.ClosedResourceError()))
+    assert f.filter(_record(name, sse, RuntimeError("boom")))
+    assert f.filter(_record(name, "Error handling POST request", anyio.ClosedResourceError()))
+    assert f.filter(_record("services.scanner", sse, anyio.ClosedResourceError()))
+    plain = logging.LogRecord(name, logging.ERROR, __file__, 1, sse, None, None)
+    assert f.filter(plain)

@@ -100,10 +100,29 @@ def _trace_ids() -> tuple[str | None, str | None]:
 NOISY_LOGGERS = ("azure", "httpx", "httpcore", "openai", "mcp.client")
 
 
+class McpSessionCloseFilter(logging.Filter):
+    """Drop the MCP SDK's ERROR for a normally closed session.
+
+    When a client ends its session (DELETE /mcp), the server's standalone SSE writer
+    finds its stream closed and logs "Error in standalone SSE writer" with
+    anyio.ClosedResourceError. Nothing failed; left in, it floods the ERROR log panel.
+    Any other exception from that writer is still logged.
+    """
+
+    def filter(self, record: logging.LogRecord) -> bool:
+        if record.name != "mcp.server.streamable_http" or not record.exc_info:
+            return True
+        exc = record.exc_info[1]
+        if type(exc).__name__ != "ClosedResourceError":
+            return True
+        return not record.getMessage().startswith("Error in standalone SSE writer")
+
+
 def configure_logging(level: str = "INFO") -> None:
     """Send JSON lines to stdout, which Container Apps forwards to Log Analytics."""
     handler = logging.StreamHandler(sys.stdout)
     handler.setFormatter(JsonFormatter())
+    handler.addFilter(McpSessionCloseFilter())
     root = logging.getLogger()
     root.handlers[:] = [handler]
     root.setLevel(level.upper())
