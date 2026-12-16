@@ -1,0 +1,20 @@
+# Azure VM additions: Caddy (HTTPS, IP restriction) in front of the orchestrator and
+# Grafana. Used by infra/vm/start.sh together with docker-compose.yml and
+# docker-compose.monitoring.yml.
+services:
+  caddy:
+    image: caddy:2.8
+    restart: unless-stopped
+    environment:
+      CADDY_DOMAIN: ${CADDY_DOMAIN:?set by infra/vm/start.sh}
+      ALLOWED_IPS: ${ALLOWED_IPS:?set by infra/vm/start.sh}
+    volumes:
+      - ./infra/vm/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    ports: ["80:80", "443:443"]
+    depends_on: [orchestrator, grafana]
+
+volumes:
+  caddy_data: {}
+  caddy_config: {}

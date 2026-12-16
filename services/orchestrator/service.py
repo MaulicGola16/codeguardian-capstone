@@ -65,11 +65,27 @@ class Orchestrator:
         return scan_id
 
     def _launch(self, scan_id: str, payload) -> None:
+        from common import telemetry
+
+        if isinstance(payload, dict):
+            pr = payload.get("pr") or {}
+            name = "pr.run" if payload.get("mode") == "pr" else "scan.run"
+            attrs = {
+                "scan_id": scan_id,
+                "repository": payload.get("memory_repo") or payload.get("repo"),
+                "mode": payload.get("mode"),
+                "pr_number": pr.get("number"),
+                "ref": (payload.get("source") or {}).get("ref"),
+            }
+        else:  # a resumed run (human review answer, or restart)
+            name, attrs = "scan.resume", {"scan_id": scan_id}
+
         async def run() -> None:
-            try:
-                await self.graph.ainvoke(payload, config_for(scan_id))
-            except Exception:  # noqa: BLE001 - recorded in the checkpoint; logged here
-                log.exception("graph run crashed", extra={"scan_id": scan_id})
+            with telemetry.span(name, **attrs):
+                try:
+                    await self.graph.ainvoke(payload, config_for(scan_id))
+                except Exception:  # noqa: BLE001 - recorded in the checkpoint; logged here
+                    log.exception("graph run crashed", extra={"scan_id": scan_id})
 
         self._tasks[scan_id] = asyncio.create_task(run())
 

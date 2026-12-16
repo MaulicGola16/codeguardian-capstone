@@ -1,0 +1,76 @@
+# Prometheus: scrapes every CodeGuardian service and the exporters (v1.1 section 7.2).
+global:
+  scrape_interval: 15s
+  evaluation_interval: 15s
+  external_labels: {system: codeguardian}
+
+rule_files: ["/etc/prometheus/rules/*.yml"]
+
+alerting:
+  alertmanagers:
+    - static_configs: [{targets: ["alertmanager:9093"]}]
+
+scrape_configs:
+  # The nine application services: OpenTelemetry metrics on :9464/metrics.
+  - job_name: codeguardian
+    static_configs:
+      - targets:
+          - orchestrator:9464
+          - scanner-agent:9464
+          - validator-agent:9464
+          - report-agent:9464
+          - report-validator-agent:9464
+          - pr-gate-agent:9464
+          - repo-mcp:9464
+          - analysis-mcp:9464
+          - github-mcp:9464
+    relabel_configs:
+      - source_labels: [__address__]
+        regex: "([^:]+):.*"
+        target_label: service
+
+  # Availability probes (the "availability test"): /health of every service.
+  - job_name: availability
+    metrics_path: /probe
+    params: {module: [http_2xx]}
+    static_configs:
+      - targets:
+          - http://orchestrator:8000/health
+          - http://scanner-agent:8000/health
+          - http://validator-agent:8000/health
+          - http://report-agent:8000/health
+          - http://report-validator-agent:8000/health
+          - http://pr-gate-agent:8000/health
+          - http://repo-mcp:8000/health
+          - http://analysis-mcp:8000/health
+          - http://github-mcp:8000/health
+    relabel_configs:
+      - source_labels: [__address__]
+        target_label: __param_target
+      - source_labels: [__param_target]
+        regex: "https?://([^:/]+).*"
+        target_label: service
+      - target_label: __address__
+        replacement: blackbox-exporter:9115
+
+  # Readiness (dependencies answer): orchestrator /ready.
+  - job_name: readiness
+    metrics_path: /probe
+    params: {module: [http_2xx]}
+    scrape_interval: 60s
+    static_configs: [{targets: ["http://orchestrator:8000/ready"]}]
+    relabel_configs:
+      - source_labels: [__address__]
+        target_label: __param_target
+      - target_label: service
+        replacement: orchestrator
+      - target_label: __address__
+        replacement: blackbox-exporter:9115
+
+  - job_name: node          # the VM: CPU, memory, disk, network
+    static_configs: [{targets: ["node-exporter:9100"]}]
+  - job_name: cadvisor      # every container: CPU, memory, restarts, network
+    static_configs: [{targets: ["cadvisor:8080"]}]
+  - job_name: monitoring    # the monitoring stack itself
+    static_configs:
+      - targets: ["prometheus:9090", "alertmanager:9093", "loki:3100", "tempo:3200", "grafana:3000", "blackbox-exporter:9115"]

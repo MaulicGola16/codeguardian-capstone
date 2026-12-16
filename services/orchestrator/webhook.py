@@ -108,15 +108,37 @@ def register(app, get_orch, get_settings_, get_github) -> None:
 
     @app.post("/webhooks/github", status_code=status.HTTP_202_ACCEPTED)
     async def github_webhook(request: Request) -> dict:
+        from common import telemetry
+
+        event = request.headers.get("X-GitHub-Event", "")
+        with telemetry.span(
+            "webhook.github", event=event, delivery_id=request.headers.get("X-GitHub-Delivery")
+        ) as sp:
+            result = await _handle(request, event)
+            sp.set_attribute("cg.outcome", result.get("status", ""))
+            telemetry.record_webhook(event, result.get("status", "accepted"))
+            if result.get("pr_number"):
+                sp.set_attribute("cg.pr_number", result["pr_number"])
+                sp.set_attribute("cg.repository", result.get("repository", ""))
+            return {k: v for k, v in result.items() if k not in ("pr_number", "repository")}
+
+    async def _handle(request: Request, event: str) -> dict:
+        from common import telemetry
+
         s = get_settings_()
         secret = s.webhook_secret.get_secret_value() if s.webhook_secret else ""
         body = await request.body()
         if not secret:
             raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, "webhook secret not set")
         if not verify_signature(secret, body, request.headers.get("X-Hub-Signature-256")):
+            telemetry.record_webhook(event, "bad_signature")
+            telemetry.record_error("WEBHOOK_BAD_SIGNATURE")
+            log.warning(
+                "webhook.bad_signature",
+                extra={"error_code": "WEBHOOK_BAD_SIGNATURE", "event": event},
+            )
             raise HTTPException(status.HTTP_401_UNAUTHORIZED, "bad signature")
 
-        event = request.headers.get("X-GitHub-Event", "")
         delivery = request.headers.get("X-GitHub-Delivery", "")
         if event == "ping":
             return {"status": "pong"}
@@ -145,4 +167,10 @@ def register(app, get_orch, get_settings_, get_github) -> None:
         task = asyncio.create_task(intake(orch, gh, pr, scan_id, orch.deps.report_url(scan_id)))
         tasks.add(task)
         task.add_done_callback(tasks.discard)
-        return {"status": "accepted", "scan_id": scan_id, "links": {"self": f"/scans/{scan_id}"}}
+        return {
+            "status": "accepted",
+            "scan_id": scan_id,
+            "links": {"self": f"/scans/{scan_id}"},
+            "pr_number": pr["number"],
+            "repository": pr["full_name"],
+        }

@@ -21,7 +21,20 @@ INSTRUCTIONS = (
     "means the scan is incomplete and must not be treated as clean."
 )
 
-mcp = build_server("analysis-mcp", INSTRUCTIONS, default_port=8102)
+
+def _ready() -> dict[str, str]:
+    """Every analyser is installed (a missing one would make every scan incomplete)."""
+    out = {}
+    for tool in ("semgrep", "bandit", "pip-audit", "gitleaks", "ruff"):
+        try:
+            runners._which(tool)
+            out[tool] = "ok"
+        except Exception as exc:  # noqa: BLE001 - reported, not raised
+            out[tool] = str(exc)[:80]
+    return out
+
+
+mcp = build_server("analysis-mcp", INSTRUCTIONS, default_port=8102, ready_check=_ready)
 _workspace: Workspace | None = None
 
 

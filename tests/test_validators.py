@@ -654,3 +654,17 @@ def test_validated_findings_cite_the_knowledge_passages_for_their_cwe():
         explanation
     )
     assert "Logging" not in explanation  # passages about other CWEs are not cited
+
+
+def test_validator_judges_without_guidance_when_the_knowledge_base_is_down():
+    class DownToolbox(FakeToolbox):
+        async def knowledge_search(self, query, language=None, k=4):
+            raise ConnectionError("search unreachable")
+
+    result = run(
+        cv.CodeValidator(
+            DownToolbox(), FakeModel(lambda m: submit_verdicts(verdict())), InMemoryFeedbackStore()
+        ).validate("r", [finding()])
+    )
+    assert [f.id for f in result.validated] == ["F1"] and result.complete
+    assert "Knowledge sources" not in result.validated[0].explanation

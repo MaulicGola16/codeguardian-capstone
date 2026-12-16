@@ -27,9 +27,9 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--port", type=int, default=None)
     args = parser.parse_args(argv)
     configure_logging()
-    from common.telemetry import configure_telemetry
+    from common import telemetry
 
-    configure_telemetry(args.agent)
+    telemetry.setup_telemetry(args.agent)
 
     import uvicorn
 
@@ -38,7 +38,7 @@ def main(argv: list[str] | None = None) -> int:
     url = os.environ.get("A2A_PUBLIC_URL", f"http://localhost:{port}/")
     secret = s.a2a_shared_secret.get_secret_value() if s.a2a_shared_secret else None
     app = create_agent_app(args.agent, runtime_for(args.agent, s), public_url=url, secret=secret)
-    uvicorn.run(app, host=args.host, port=port, log_config=None)
+    uvicorn.run(telemetry.instrument_asgi(app), host=args.host, port=port, log_config=None)
     return 0
 
 

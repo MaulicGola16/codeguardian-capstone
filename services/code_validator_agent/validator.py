@@ -414,7 +414,21 @@ class CodeValidator:
         sources: dict[str, list[str]] = {}
         for cwe in cwes[:4]:
             title = next(f.title for f in findings if f.cwe == cwe)
-            passages = await self._toolbox.knowledge_search(f"{cwe} {title}", None, 2)
+            try:
+                passages = await self._toolbox.knowledge_search(f"{cwe} {title}", None, 2)
+            except BudgetExceeded:
+                raise
+            except Exception as exc:  # noqa: BLE001 - judge without guidance, don't fail
+                from common.errors import classify
+                from common.telemetry import record_error
+
+                code = classify(exc)
+                record_error(code)
+                log.warning(
+                    "knowledge base unavailable; judging without guidance",
+                    extra={"cwe": cwe, "error_code": str(code), "error": str(exc)[:200]},
+                )
+                break
             for p in passages[:2]:
                 blocks.append(f"[{p.citation}]\n{p.content[:900]}")
                 if cwe in (getattr(p, "cwe_ids", ()) or ()):

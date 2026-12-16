@@ -29,6 +29,7 @@ it, and plain code makes the merge decision.
 | 12 | Deployment on Azure Container Apps | **Done**: `infra/deploy.sh` (ACR Tasks, Key Vault, managed identity, Azure Files, 9 apps); a real PR gated end to end with logs in Log Analytics (`evaluation/results/phase12/checkpoint.md`) |
 | 13 | Observability, security, evaluation | **Done**: token budget per scan, OpenTelemetry metrics to Application Insights with a workbook and budget alert (`infra/observability.sh`), prompt/RAG experiments, 10-PR test set (10/10 correct approve or block with diff-aware gating, both prompt-injection PRs blocked), security review (`docs/security-review.md`); evaluation sheet in `evaluation/results/phase13/evaluation-sheet.md` |
 | 14 | Demo, documentation, handover | **Done**: HTML/PDF reports (`/scans/{id}/report.html`, `scripts/render_report.py`), sample reports in `evaluation/results/phase14/`, design note (`docs/design-note.md`), 20-minute demo script (`docs/demo-script.md`) |
+| v1.1 13-17 | Monitoring and observability (project document v1.1) | **Built and tested locally** with Prometheus, Grafana, Loki, Tempo and Alertmanager in containers (trainer's instruction: no Azure Monitor): metric catalogue, end-to-end traces, structured logs with trace ids, error taxonomy, `/health` + `/ready`, five Grafana dashboards, 14 alert rules + SLOs, runbook, error catalogue, query pack, incident-drill script (`docs/monitoring.md`, `monitoring/`). Azure VM deployment script ready (`infra/vm/`), not run yet |
 
 ## Architecture
 
@@ -336,6 +337,33 @@ RG=Azure SUFFIX=maulic bash infra/deploy.sh    # new image tag; apps get the con
   `evaluation/results/phase13/pr_testset.md`.
 - **Security review**: `docs/security-review.md` (ingress, identity and secrets,
   containers and pip-audit results, LLM risks, known gaps).
+
+## Monitoring and observability (v1.1)
+
+Full description, local run, VM deployment and the incident drill: [`docs/monitoring.md`](docs/monitoring.md).
+
+```powershell
+docker compose -f docker-compose.yml -f docker-compose.monitoring.yml up -d --build
+# Grafana http://localhost:3000 · Prometheus :9090 · Alertmanager :9093 · UI :8000
+python scripts/incident_drill.py --scenario all
+```
+
+- **Metrics** (`common/telemetry.py`): the section 7.3 catalogue (`cg.scans.total`,
+  `cg.llm.tokens`, `cg.pr.decisions`, ...) on `/metrics` (:9464) for Prometheus.
+- **Traces**: one trace per scan across every service (W3C `traceparent` on A2A, MCP,
+  OpenAI and GitHub calls) to Tempo; Grafana shows the service graph.
+- **Logs**: JSON lines with `service`, `event`, `trace_id`, `scan_id`, `error_code`, shipped
+  by Promtail to Loki; secrets masked, never code or prompts.
+- **Errors**: taxonomy codes (`common/errors.py`, `monitoring/error_catalogue.md`) on logs,
+  spans, metrics and run records; `/health` and `/ready` on every service.
+- **Dashboards** (`monitoring/grafana/`): Platform Health, Agent Performance, LLM Usage and
+  Cost, PR Gate and Quality, Errors and Logs; community dashboards 1860 (Node Exporter Full)
+  and 14282 (cAdvisor) by import.
+- **Alerts** (`monitoring/prometheus/rules/`): 14 rules and 5 SLOs; Alertmanager sends them
+  to the orchestrator (UI → **Alerts**) and optionally e-mail or Teams. Runbook:
+  `monitoring/runbook.md`.
+- **Azure VM** (`infra/vm/`): Ubuntu + Docker, everything in containers with
+  `restart: unless-stopped`, Caddy for HTTPS (only the webhook and `/health` public).
 
 ## Reports, demo and handover (Phase 14)
 

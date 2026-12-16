@@ -75,6 +75,7 @@ async function loadInfo() {
     $("#env-chip").innerHTML = `<span>●</span> agents via ${esc(info.agents_via)}`;
     $("#env-chip").className = "chip blue";
     $("#model-chip").textContent = `${info.model} · prompt ${info.scanner_prompt_version} · RAG top-${info.rag_top_k}`;
+    if (info.grafana_url) $("#grafana-link").href = info.grafana_url;
   } catch { $("#env-chip").textContent = "not connected"; $("#model-chip").textContent = location.host; }
 }
 
@@ -122,15 +123,25 @@ function pipelineHtml(st) {
 
 /* ------------------------------------------------------------------ views */
 
+async function firingAlerts() {
+  try {
+    const { firing } = await api("/alerts?limit=50");
+    const badge = $("#alert-badge");
+    badge.hidden = !firing.length; badge.textContent = firing.length;
+    return firing;
+  } catch { return []; }
+}
+
 async function viewDashboard() {
   setActive("dashboard", "Dashboard");
   view.innerHTML = `<h1>Dashboard</h1><p class="sub">Recent scans on this orchestrator.</p><div id="dash" class="stack"><div class="card empty">Loading…</div></div>`;
+  const firing = await firingAlerts();
   const { scans } = await api("/scans?limit=50");
   const done = scans.filter((s) => s.status === "completed" || s.status === "awaiting_review");
   const pr = scans.filter((s) => s.mode === "pr");
   const blocked = pr.filter((s) => s.decision === "block" && !s.override).length;
   const findings = done.reduce((a, s) => a + ((s.summary || {}).total || 0), 0);
-  $("#dash").innerHTML = `
+  $("#dash").innerHTML = (firing.length ? `<a class="banner" href="#/alerts">⚠ ${firing.length} alert${firing.length > 1 ? "s" : ""} firing: ${firing.map((a) => esc(a.alertname)).join(", ")} → open Alerts</a>` : "") + `
     <div class="grid g5">
       <div class="card kpi accent"><b>${scans.length}</b><span>scans (latest 50)</span></div>
       <div class="card kpi"><b>${scans.filter((s) => s.status === "running").length}</b><span>running now</span></div>
@@ -398,6 +409,22 @@ async function viewMemory() {
   if (repos.length) load();
 }
 
+async function viewAlerts() {
+  setActive("alerts", "Alerts");
+  const { alerts, firing } = await api("/alerts?limit=100");
+  firingAlerts();
+  const row = (a) => `<tr><td><span class="pill ${a.status === "firing" ? "block" : "approve"}">${esc(a.status)}</span></td>
+    <td><b>${esc(a.alertname)}</b><div class="muted small">${esc(a.summary)}</div></td><td>${esc(a.severity)}</td><td>${esc(a.service || "-")}</td>
+    <td class="small">${fmtTime(a.received_at)}</td><td class="small mono">${esc(a.runbook.replace("monitoring/runbook.md#", "runbook › "))}</td></tr>`;
+  const head = `<thead><tr><th>Status</th><th>Alert</th><th>Severity</th><th>Service</th><th>Received</th><th>Runbook</th></tr></thead>`;
+  view.innerHTML = `<h1>Alerts</h1><p class="sub">Notifications from Alertmanager (Prometheus alert rules, section 7.7). Each links to its runbook entry in <span class="mono">monitoring/runbook.md</span>. Details and history: <a href="${esc((info && info.grafana_url) || "#")}" target="_blank" rel="noopener">Grafana ↗</a>.</p>
+    <div class="stack">
+      <div class="card"><h2>Firing now (${firing.length})</h2>${firing.length ? `<table>${head}<tbody>${firing.map(row).join("")}</tbody></table>` : '<div class="empty">Nothing firing. All clear.</div>'}</div>
+      <div class="card"><h2>Recent notifications</h2>${alerts.length ? `<table>${head}<tbody>${alerts.map(row).join("")}</tbody></table>` : '<div class="empty">No alerts received yet.</div>'}</div>
+    </div>`;
+  timer = setTimeout(route, 10000);
+}
+
 function viewEvaluation() {
   setActive("evaluation", "Evaluation");
   const exp = [["P1 prompt v1, RAG 4", 0.87, 93], ["P2 prompt v2, RAG 4", 0.84, 85], ["R0 prompt v2, no RAG", 0.90, 44], ["R3 prompt v2, RAG 3", 0.87, 81], ["R6 prompt v2, RAG 6", 0.86, 91]];
@@ -432,6 +459,7 @@ async function route() {
     else if (name === "agents") await viewAgents();
     else if (name === "memory") await viewMemory();
     else if (name === "evaluation") viewEvaluation();
+    else if (name === "alerts") await viewAlerts();
     else await viewDashboard();
   } catch (e) {
     if (e.message !== "401") view.innerHTML = `<div class="card empty">Could not load: ${esc(e.message)}</div>`;

@@ -1,0 +1,149 @@
+# Monitoring and observability stack (project document v1.1, Phases 13-17), all in
+# containers, next to the application:
+#
+#   docker compose -f docker-compose.yml -f docker-compose.monitoring.yml up -d --build
+#
+#   Prometheus   metrics from every service (/metrics on :9464), exporters, alert rules
+#   Alertmanager routes alerts: to the orchestrator (shown in the UI) and, if configured,
+#                to e-mail (ALERT_EMAIL_*) and/or a Microsoft Teams webhook (TEAMS_WEBHOOK_URL)
+#   Grafana      dashboards (provisioned) over Prometheus, Loki and Tempo
+#   Loki         logs: Promtail ships every container's JSON log lines
+#   Tempo        traces: one trace per scan across all services (OTLP from each service)
+#   node-exporter (host), cAdvisor (containers), blackbox-exporter (availability probes)
+#
+# Web UIs are published on 127.0.0.1 only: Grafana :3000, Prometheus :9090,
+# Alertmanager :9093. On the Azure VM, Caddy publishes Grafana and the app over HTTPS
+# (infra/vm/). Everything restarts automatically (continuous operation).
+
+x-traced: &traced
+  OTEL_EXPORTER_OTLP_ENDPOINT: http://tempo:4318
+  OTEL_INSTRUMENTATION_A2A_SDK_ENABLED: "false"   # the SDK's internal queue spans are noise
+  CG_ENVIRONMENT: ${CG_ENVIRONMENT:-local}
+
+services:
+  # ---- the application: send traces to Tempo -------------------------------------
+  repo-mcp: {environment: *traced}
+  analysis-mcp: {environment: *traced}
+  github-mcp: {environment: *traced}
+  scanner-agent: {environment: *traced}
+  validator-agent: {environment: *traced}
+  report-agent: {environment: *traced}
+  report-validator-agent: {environment: *traced}
+  pr-gate-agent: {environment: *traced}
+  orchestrator:
+    environment:
+      <<: *traced
+      ALERT_WEBHOOK_TOKEN: ${ALERT_WEBHOOK_TOKEN:?set ALERT_WEBHOOK_TOKEN in .env (any random string)}
+      GRAFANA_PUBLIC_URL: ${GRAFANA_PUBLIC_URL:-http://localhost:3000/}
+
+  # ---- metrics and alerts ------------------------------------------------------------
+  prometheus:
+    image: prom/prometheus:v2.55.1
+    restart: unless-stopped
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.path=/prometheus
+      - --storage.tsdb.retention.time=30d
+      - --web.enable-remote-write-receiver   # Tempo writes service-graph metrics here
+      - --web.enable-lifecycle
+    volumes:
+      - ./monitoring/prometheus:/etc/prometheus:ro
+      - prometheus:/prometheus
+    ports: ["127.0.0.1:9090:9090"]
+
+  alertmanager:
+    image: prom/alertmanager:v0.28.1
+    restart: unless-stopped
+    entrypoint: ["/bin/sh", "/etc/alertmanager/entrypoint.sh"]
+    environment:
+      ALERT_WEBHOOK_TOKEN: ${ALERT_WEBHOOK_TOKEN:?set ALERT_WEBHOOK_TOKEN in .env}
+      ALERT_EMAIL_TO: ${ALERT_EMAIL_TO:-}
+      ALERT_EMAIL_FROM: ${ALERT_EMAIL_FROM:-}
+      ALERT_SMTP_HOST: ${ALERT_SMTP_HOST:-}
+      ALERT_SMTP_USER: ${ALERT_SMTP_USER:-}
+      ALERT_SMTP_PASSWORD: ${ALERT_SMTP_PASSWORD:-}
+      TEAMS_WEBHOOK_URL: ${TEAMS_WEBHOOK_URL:-}
+    volumes:
+      - ./monitoring/alertmanager:/etc/alertmanager:ro
+      - alertmanager:/alertmanager
+    ports: ["127.0.0.1:9093:9093"]
+
+  node-exporter:
+    image: prom/node-exporter:v1.8.2
+    restart: unless-stopped
+    command: ["--path.rootfs=/host"]
+    pid: host
+    volumes: ["/:/host:ro"]
+
+  cadvisor:
+    image: gcr.io/cadvisor/cadvisor:v0.49.1
+    restart: unless-stopped
+    privileged: true
+    devices: ["/dev/kmsg"]
+    command: ["--docker_only=true", "--housekeeping_interval=15s", "--store_container_labels=true"]
+    volumes:
+      - /:/rootfs:ro
+      - /var/run:/var/run:ro
+      - /sys:/sys:ro
+      - /var/lib/docker/:/var/lib/docker:ro
+
+  blackbox-exporter:
+    image: prom/blackbox-exporter:v0.25.0
+    restart: unless-stopped
+    command: ["--config.file=/etc/blackbox/blackbox.yml"]
+    volumes: ["./monitoring/blackbox:/etc/blackbox:ro"]
+
+  # ---- logs and traces ---------------------------------------------------------------
+  loki:
+    image: grafana/loki:3.3.2
+    restart: unless-stopped
+    command: ["-config.file=/etc/loki/loki.yml"]
+    volumes:
+      - ./monitoring/loki:/etc/loki:ro
+      - loki:/loki
+
+  promtail:
+    image: grafana/promtail:3.3.2
+    restart: unless-stopped
+    command: ["-config.file=/etc/promtail/promtail.yml"]
+    volumes:
+      - ./monitoring/promtail:/etc/promtail:ro
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+    depends_on: [loki]
+
+  tempo:
+    image: grafana/tempo:2.6.1
+    restart: unless-stopped
+    user: "0"   # writes its WAL and blocks to the named volume
+    command: ["-config.file=/etc/tempo/tempo.yml"]
+    volumes:
+      - ./monitoring/tempo:/etc/tempo:ro
+      - tempo:/var/tempo
+
+  # ---- dashboards --------------------------------------------------------------------
+  grafana:
+    image: grafana/grafana:11.3.1
+    restart: unless-stopped
+    environment:
+      GF_SECURITY_ADMIN_USER: ${GRAFANA_ADMIN_USER:-admin}
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:?set GRAFANA_ADMIN_PASSWORD in .env}
+      GF_USERS_ALLOW_SIGN_UP: "false"
+      GF_AUTH_ANONYMOUS_ENABLED: "false"
+      GF_SERVER_ROOT_URL: ${GRAFANA_ROOT_URL:-http://localhost:3000/}
+      GF_SERVER_SERVE_FROM_SUB_PATH: ${GRAFANA_SUB_PATH:-false}
+      GF_FEATURE_TOGGLES_ENABLE: traceqlEditor
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+      GF_ANALYTICS_CHECK_FOR_UPDATES: "false"
+    volumes:
+      - ./monitoring/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./monitoring/grafana/dashboards:/var/lib/grafana/dashboards:ro
+      - grafana:/var/lib/grafana
+    ports: ["127.0.0.1:3000:3000"]
+    depends_on: [prometheus, loki, tempo]
+
+volumes:
+  prometheus: {}
+  alertmanager: {}
+  loki: {}
+  tempo: {}
+  grafana: {}

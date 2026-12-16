@@ -113,6 +113,18 @@ def _unwrap(message) -> Any:
     return structured
 
 
+# Which MCP server serves each tool (span attribute only).
+_SERVER_OF = {
+    "clone_repo": "repo-mcp",
+    "import_local_repo": "repo-mcp",
+    "list_files": "repo-mcp",
+    "read_file": "repo-mcp",
+    "search_code": "repo-mcp",
+    "get_file_hash": "repo-mcp",
+    "run_all_analysers": "analysis-mcp",
+}
+
+
 class McpToolbox:
     """Toolbox backed by MCP servers (through LangChain) and the RAG retriever."""
 
@@ -141,12 +153,38 @@ class McpToolbox:
         return cls(tools, budget, retriever)
 
     async def call(self, name: str, args: dict) -> Any:
+        from common import telemetry
+        from common.errors import classify
+        from common.logging import get_logger
+
         self.budget.spend_tool_call()
         self._call_id += 1
-        message = await self._tools[name].ainvoke(
-            {"type": "tool_call", "id": f"cg-{self._call_id}", "name": name, "args": args}
-        )
-        return _unwrap(message)
+        started, ok, code = time.monotonic(), False, None
+        with telemetry.span("tool.call", tool=name, mcp_server=_SERVER_OF.get(name, "mcp")) as sp:
+            try:
+                message = await self._tools[name].ainvoke(
+                    {"type": "tool_call", "id": f"cg-{self._call_id}", "name": name, "args": args}
+                )
+                result = _unwrap(message)
+                ok = True
+                return result
+            except Exception as exc:
+                code = str(classify(exc))
+                sp.set_attribute("cg.error_code", code)
+                raise
+            finally:
+                ms = (time.monotonic() - started) * 1000
+                telemetry.record_tool(name, ms, ok)
+                sp.set_attribute("cg.status", "ok" if ok else "error")
+                get_logger("codeguardian.tools").info(
+                    "tool.call",
+                    extra={
+                        "tool": name,
+                        "duration_ms": round(ms),
+                        "outcome": "ok" if ok else "error",
+                        "error_code": code,
+                    },
+                )
 
     async def import_local_repo(self, source: str, repo_id: str) -> dict:
         return await self.call("import_local_repo", {"source": source, "repo_id": repo_id})
@@ -179,8 +217,15 @@ class McpToolbox:
     ) -> list[Passage]:
         import asyncio
 
+        from common import telemetry
         from rag.retrieve import default_retriever
 
         self.budget.spend_tool_call()
         retriever = self._retriever or default_retriever()
-        return await asyncio.to_thread(retriever.retrieve, query, language, k)
+        index = getattr(retriever, "index_name", None) or "security-knowledge"
+        started = time.monotonic()
+        with telemetry.span("rag.retrieve", index=index, k=k) as sp:
+            passages = await asyncio.to_thread(retriever.retrieve, query, language, k)
+            sp.set_attribute("cg.hits", len(passages))
+        telemetry.record_rag(index, (time.monotonic() - started) * 1000, len(passages))
+        return passages

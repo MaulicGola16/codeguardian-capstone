@@ -15,6 +15,7 @@ import functools
 import inspect
 import os
 import time
+from collections.abc import Callable
 
 from mcp.server.fastmcp import FastMCP
 from mcp.server.transport_security import TransportSecuritySettings
@@ -46,24 +47,28 @@ def _timed(server: str, fn):
         @functools.wraps(fn)
         async def async_wrapper(*args, **kwargs):
             started, ok = time.monotonic(), False
-            try:
-                result = await fn(*args, **kwargs)
-                ok = True
-                return result
-            finally:
-                telemetry.record_mcp_call(server, tool, time.monotonic() - started, ok)
+            with telemetry.span("mcp.tool", tool=tool, mcp_server=server) as sp:
+                try:
+                    result = await fn(*args, **kwargs)
+                    ok = True
+                    return result
+                finally:
+                    sp.set_attribute("cg.status", "ok" if ok else "error")
+                    telemetry.record_mcp_call(server, tool, time.monotonic() - started, ok)
 
         return async_wrapper
 
     @functools.wraps(fn)
     def wrapper(*args, **kwargs):
         started, ok = time.monotonic(), False
-        try:
-            result = fn(*args, **kwargs)
-            ok = True
-            return result
-        finally:
-            telemetry.record_mcp_call(server, tool, time.monotonic() - started, ok)
+        with telemetry.span("mcp.tool", tool=tool, mcp_server=server) as sp:
+            try:
+                result = fn(*args, **kwargs)
+                ok = True
+                return result
+            finally:
+                sp.set_attribute("cg.status", "ok" if ok else "error")
+                telemetry.record_mcp_call(server, tool, time.monotonic() - started, ok)
 
     return wrapper
 
@@ -83,9 +88,31 @@ def _instrument_tools(server: FastMCP, name: str) -> None:
     server.tool = tool
 
 
-def build_server(name: str, instructions: str, default_port: int) -> FastMCP:
+def _traced_run(server: FastMCP):
+    """run(transport="streamable-http") with server-side tracing (continues the agent's
+    trace from its traceparent header). Other transports run unchanged."""
+    original = server.run
+
+    def run(transport: str = "stdio", **kwargs):
+        if transport != "streamable-http":
+            return original(transport=transport, **kwargs)
+        import uvicorn
+
+        app = telemetry.instrument_asgi(server.streamable_http_app())
+        uvicorn.run(app, host=server.settings.host, port=server.settings.port, log_config=None)
+
+    server.run = run
+
+
+def build_server(
+    name: str,
+    instructions: str,
+    default_port: int,
+    ready_check: Callable[[], dict[str, str]] | None = None,
+) -> FastMCP:
+    """ready_check returns {check: "ok" | reason}; /ready answers 503 unless all are ok."""
     configure_logging(os.environ.get("LOG_LEVEL", "INFO"))
-    telemetry.configure_telemetry(name)
+    telemetry.setup_telemetry(name)
     port = int(os.environ.get("MCP_PORT", default_port))
     server = FastMCP(
         name,
@@ -101,5 +128,16 @@ def build_server(name: str, instructions: str, default_port: int) -> FastMCP:
     @server.custom_route("/health", methods=["GET"], include_in_schema=False)
     async def health(_: Request) -> JSONResponse:
         return JSONResponse({"status": "ok", "server": name})
+
+    @server.custom_route("/ready", methods=["GET"], include_in_schema=False)
+    async def ready(_: Request) -> JSONResponse:
+        checks = ready_check() if ready_check else {}
+        ok = all(v == "ok" for v in checks.values())
+        return JSONResponse(
+            {"status": "ready" if ok else "not_ready", "server": name, "checks": checks},
+            status_code=200 if ok else 503,
+        )
+
+    _traced_run(server)
 
     return server

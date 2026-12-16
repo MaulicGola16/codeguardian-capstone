@@ -1,13 +1,17 @@
 """Structured JSON logging with secret masking and a scan correlation id.
 
-Every log line is one JSON object, so Log Analytics can query it. The scan_id
-travels across services (A2A hops) so one query shows a whole scan.
+Every log line is one JSON object (schema: project document v1.1, section 7.4): ts,
+level, service, event, trace_id and, when known, scan_id, agent, step, tool,
+duration_ms, tokens_in/out and error_code. Promtail ships the lines to Loki, where
+trace_id links each line to its trace in Tempo. Messages and string fields are
+secret-masked; source code and prompts are never logged.
 """
 
 from __future__ import annotations
 
 import json
 import logging
+import os
 import re
 import sys
 from collections.abc import Callable
@@ -57,12 +61,18 @@ def mask_secrets(text: str) -> str:
 
 class JsonFormatter(logging.Formatter):
     def format(self, record: logging.LogRecord) -> str:
+        message = mask_secrets(record.getMessage())
         payload: dict[str, object] = {
             "ts": datetime.fromtimestamp(record.created, UTC).isoformat(),
             "level": record.levelname,
+            "service": os.environ.get("OTEL_SERVICE_NAME", "codeguardian"),
+            "event": message,
             "logger": record.name,
-            "message": mask_secrets(record.getMessage()),
+            "message": message,
         }
+        trace_id, span_id = _trace_ids()
+        if trace_id:
+            payload["trace_id"], payload["span_id"] = trace_id, span_id
         scan_id = getattr(record, "scan_id", None) or scan_id_var.get()
         if scan_id:
             payload["scan_id"] = scan_id
@@ -73,6 +83,18 @@ class JsonFormatter(logging.Formatter):
         if record.exc_info:
             payload["exception"] = mask_secrets(self.formatException(record.exc_info))
         return json.dumps(payload, default=str)
+
+
+def _trace_ids() -> tuple[str | None, str | None]:
+    try:
+        from opentelemetry import trace
+
+        ctx = trace.get_current_span().get_span_context()
+    except Exception:  # noqa: BLE001 - logging must never fail
+        return None, None
+    if not ctx.is_valid:
+        return None, None
+    return format(ctx.trace_id, "032x"), format(ctx.span_id, "016x")
 
 
 NOISY_LOGGERS = ("azure", "httpx", "httpcore", "openai", "mcp.client")

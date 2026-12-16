@@ -1,0 +1,11 @@
+#cloud-config
+# First boot of the CodeGuardian VM: Docker, Compose, git, a swap file, the repository.
+package_update: true
+packages: [docker.io, docker-compose-v2, git, curl]
+runcmd:
+  - systemctl enable --now docker
+  - usermod -aG docker azureuser
+  - fallocate -l 4G /swapfile && chmod 600 /swapfile && mkswap /swapfile && swapon /swapfile
+  - echo '/swapfile none swap sw 0 0' >> /etc/fstab
+  - sudo -u azureuser git clone https://github.com/MaulicGola16/codeguardian-capstone.git /home/azureuser/codeguardian-capstone
+  - echo "cloud-init done" > /home/azureuser/READY

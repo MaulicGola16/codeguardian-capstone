@@ -1,0 +1,149 @@
+# CodeGuardian AI alert rules (project document v1.1, section 7.7) and SLO recording
+# rules (section 7.8). Every alert links to its runbook entry (monitoring/runbook.md).
+# Thresholds are the document's starting points; windows are short enough for the
+# incident drill to fire within minutes.
+
+groups:
+  # ------------------------------------------------------------------ SLIs (7.8)
+  - name: codeguardian-slo
+    interval: 1m
+    rules:
+      - record: cg:availability:ratio_30d
+        expr: avg_over_time(probe_success{job="availability",service="orchestrator"}[30d])
+      - record: cg:pr_decision_within_5m:ratio_30d
+        expr: |
+          sum(increase(cg_pr_time_to_decision_ms_bucket{le="300000.0"}[30d]))
+          / clamp_min(sum(increase(cg_pr_time_to_decision_ms_count[30d])), 1)
+      - record: cg:scans_without_system_error:ratio_7d
+        expr: |
+          sum(increase(cg_scans_total{status="ok"}[7d]))
+          / clamp_min(sum(increase(cg_scans_total[7d])), 1)
+      - record: cg:reports_passing:ratio_7d
+        expr: |
+          1 - (sum(increase(cg_retries_total{component="report"}[7d]))
+          / clamp_min(sum(increase(cg_report_validation_total[7d])), 1))
+      - record: cg:llm_calls_succeeding:ratio_7d
+        expr: |
+          1 - (sum(increase(cg_llm_errors_total[7d]))
+          / clamp_min(sum(increase(cg_llm_latency_ms_count[7d])), 1))
+
+  # ---------------------------------------------------------------- alerts (7.7)
+  - name: codeguardian-alerts
+    rules:
+      - alert: HighFailureRate
+        expr: |
+          (
+            sum by (service) (rate(http_server_duration_milliseconds_count{http_status_code=~"5.."}[5m]))
+            / sum by (service) (rate(http_server_duration_milliseconds_count[5m]))
+          ) > 0.05
+        for: 5m
+        labels: {severity: sev2}
+        annotations:
+          summary: "{{ $labels.service }}: more than 5% of requests fail"
+          runbook: "monitoring/runbook.md#high-failure-rate"
+
+      - alert: ScanDurationDegraded
+        expr: |
+          histogram_quantile(0.95, sum by (le) (rate(cg_scan_duration_ms_bucket[30m]))) > 300000
+        for: 15m
+        labels: {severity: sev3}
+        annotations:
+          summary: "p95 scan duration above 5 minutes"
+          runbook: "monitoring/runbook.md#scan-duration-degraded"
+
+      - alert: ScansFailing
+        expr: sum(increase(cg_scans_total{status=~"failed|timeout"}[30m])) > 3
+        labels: {severity: sev2}
+        annotations:
+          summary: "{{ $value | humanize }} scans failed or timed out in 30 minutes"
+          runbook: "monitoring/runbook.md#scans-failing"
+
+      - alert: ContainerInstability
+        expr: |
+          sum by (name) (changes(container_start_time_seconds{name=~"codeguardian-.+"}[15m])) > 3
+        labels: {severity: sev2}
+        annotations:
+          summary: "{{ $labels.name }} restarted more than 3 times in 15 minutes"
+          runbook: "monitoring/runbook.md#container-instability"
+
+      - alert: ServiceDown
+        expr: probe_success{job="availability"} == 0
+        for: 2m
+        labels: {severity: sev1}
+        annotations:
+          summary: "{{ $labels.service }} /health is failing"
+          runbook: "monitoring/runbook.md#service-down"
+
+      - alert: MetricsTargetDown
+        expr: up{job="codeguardian"} == 0
+        for: 2m
+        labels: {severity: sev2}
+        annotations:
+          summary: "{{ $labels.service }} is not exposing metrics (down or restarting)"
+          runbook: "monitoring/runbook.md#service-down"
+
+      - alert: LLMThrottling
+        expr: |
+          sum(rate(cg_llm_errors_total{code="429"}[10m]))
+          / clamp_min(sum(rate(cg_llm_latency_ms_count[10m])), 1e-9) > 0.10
+        for: 10m
+        labels: {severity: sev3}
+        annotations:
+          summary: "More than 10% of model calls are throttled (429)"
+          runbook: "monitoring/runbook.md#llm-throttling"
+
+      - alert: LLMErrors
+        expr: sum by (code) (increase(cg_llm_errors_total[10m])) > 3
+        labels: {severity: sev3}
+        annotations:
+          summary: "Model calls failing with {{ $labels.code }}"
+          runbook: "monitoring/runbook.md#llm-errors"
+
+      - alert: TokenBudgetExceeded
+        expr: |
+          sum(increase(cg_llm_tokens_total[1d])) > 2000000
+          or histogram_quantile(1, sum by (le) (rate(cg_scan_tokens_bucket[1h]))) > 400000
+        labels: {severity: sev3}
+        annotations:
+          summary: "Daily LLM tokens above 2M, or a scan above the 400k per-scan budget"
+          runbook: "monitoring/runbook.md#token-budget-exceeded"
+
+      - alert: WebhookBadSignatures
+        expr: sum(increase(cg_webhook_events_total{outcome="bad_signature"}[10m])) > 5
+        labels: {severity: sev2}
+        annotations:
+          summary: "{{ $value | humanize }} webhook deliveries with a bad signature in 10 minutes"
+          runbook: "monitoring/runbook.md#webhook-anomaly"
+
+      - alert: GateFailClosedSpike
+        expr: sum(increase(cg_pr_decisions_total{decision="fail_closed"}[30m])) > 2
+        labels: {severity: sev2}
+        annotations:
+          summary: "{{ $value | humanize }} PRs failed closed in 30 minutes"
+          runbook: "monitoring/runbook.md#gate-fail-closed-spike"
+
+      - alert: ErrorSpike
+        expr: |
+          sum(increase(cg_errors_total[15m])) > 5
+          and sum(increase(cg_errors_total[15m])) > 3 * (sum(increase(cg_errors_total[24h])) / 96)
+        labels: {severity: sev3}
+        annotations:
+          summary: "Errors are more than 3x the 24-hour baseline"
+          runbook: "monitoring/runbook.md#exception-spike"
+
+      - alert: LLMCostBudget
+        expr: sum(increase(cg_llm_cost_usd_total[30d])) > 16
+        labels: {severity: sev3}
+        annotations:
+          summary: "Estimated LLM cost this month above 80% of the 20 USD budget"
+          runbook: "monitoring/runbook.md#cost-budget"
+
+      - alert: VMDiskFilling
+        expr: |
+          (node_filesystem_avail_bytes{mountpoint="/",fstype!="rootfs"}
+           / node_filesystem_size_bytes{mountpoint="/",fstype!="rootfs"}) < 0.10
+        for: 10m
+        labels: {severity: sev2}
+        annotations:
+          summary: "Less than 10% disk left on the VM"
+          runbook: "monitoring/runbook.md#vm-resources"

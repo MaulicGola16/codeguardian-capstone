@@ -501,3 +501,45 @@ def test_feedback_from_a_scan_is_recorded_in_memory(api):
     assert client.post(f"/scans/{scan_id}/feedback", headers=AUTH, json=missing).status_code == 404
     bad = {**body, "decision": "delete_everything"}
     assert client.post(f"/scans/{scan_id}/feedback", headers=AUTH, json=bad).status_code == 422
+
+
+def test_alert_webhook_needs_its_token_and_feeds_the_ui(api, monkeypatch):
+    client, _ = api
+    payload = {
+        "alerts": [
+            {
+                "status": "firing",
+                "labels": {
+                    "alertname": "ServiceDown",
+                    "severity": "sev1",
+                    "service": "analysis-mcp",
+                },
+                "annotations": {
+                    "summary": "analysis-mcp /health is failing",
+                    "runbook": "x#service-down",
+                },
+                "startsAt": "2026-12-16T10:00:00Z",
+            }
+        ]
+    }
+    monkeypatch.delenv("ALERT_WEBHOOK_TOKEN", raising=False)
+    assert client.post("/alerts/webhook", json=payload).status_code == 401  # no token configured
+    monkeypatch.setenv("ALERT_WEBHOOK_TOKEN", "alert-secret")
+    assert client.post("/alerts/webhook", json=payload).status_code == 401
+    bad = {"Authorization": "Bearer wrong"}
+    assert client.post("/alerts/webhook", headers=bad, json=payload).status_code == 401
+    ok = {"Authorization": "Bearer alert-secret"}
+    assert client.post("/alerts/webhook", headers=ok, json=payload).json() == {"received": 1}
+    assert client.get("/alerts").status_code == 401  # listing needs the API token
+    listed = client.get("/alerts", headers=AUTH).json()
+    assert [a["alertname"] for a in listed["firing"]] == ["ServiceDown"]
+    resolved = {"alerts": [{**payload["alerts"][0], "status": "resolved"}]}
+    client.post("/alerts/webhook", headers=ok, json=resolved)
+    listed = client.get("/alerts", headers=AUTH).json()
+    assert listed["firing"] == [] and len(listed["alerts"]) == 2
+
+
+def test_ready_reports_dependencies(api):
+    client, _ = api
+    r = client.get("/ready")
+    assert r.status_code in (200, 503) and "checks" in r.json()

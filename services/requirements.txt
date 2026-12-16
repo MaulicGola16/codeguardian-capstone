@@ -24,3 +24,8 @@ azure-ai-projects==2.12.0  # Phase 11A: Foundry-hosted report validator
 opentelemetry-api==1.45.3  # Phase 13: metrics (no-op without Application Insights)
 opentelemetry-sdk==1.45.3
 azure-monitor-opentelemetry==1.8.12  # Phase 13: exporter to Application Insights
+opentelemetry-exporter-prometheus==0.66b3  # v1.1 monitoring: /metrics for Prometheus
+prometheus-client==0.27.0
+opentelemetry-exporter-otlp-proto-http==1.45.3  # traces to Tempo
+opentelemetry-instrumentation-httpx==0.66b3  # traceparent on outgoing calls
+opentelemetry-instrumentation-asgi==0.66b3  # server spans

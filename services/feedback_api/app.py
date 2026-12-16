@@ -116,6 +116,9 @@ def create_app(memory: MemoryStore | None = None, token: str | None = None) -> F
             reason=body.reason.strip(),
             user=body.user.strip(),
         )
+        from common.telemetry import record_feedback
+
+        record_feedback(str(body.decision))
         return mem.add_feedback(entry)
 
     @app.get("/feedback", dependencies=[Depends(authorise)])

@@ -26,6 +26,7 @@ from langgraph.types import Send, interrupt
 
 from common import telemetry
 from common.config import Settings, get_settings
+from common.errors import CodedError, ErrorCode, classify
 from common.logging import get_logger
 from common.models import Finding
 from services.agents.gateway import AgentGateway
@@ -127,6 +128,20 @@ def report_context(state: dict, s: Settings) -> dict:
     }
 
 
+# PR gate decision -> cg.pr.decisions value (section 7.3)
+GATE_METRIC = {"approve": "approve", "approve_with_warnings": "warn", "block": "block"}
+
+
+def ms_since_start(state: dict) -> float | None:
+    from datetime import datetime
+
+    try:
+        started = datetime.fromisoformat(state.get("started_at") or "")
+        return (datetime.fromisoformat(now()) - started).total_seconds() * 1000
+    except ValueError:
+        return None
+
+
 def corrupt_report(report: dict) -> dict:
     """Test-only fault: a fake file path and a wrong total, as in the Phase 8 checkpoint."""
     bad = {**report, "summary": {**report["summary"]}, "findings": list(report["findings"])}
@@ -140,15 +155,48 @@ def guarded(name: str, fn):
     """Fail closed: a node that raises or runs past the time budget routes to 'fail'."""
 
     async def node(state):
-        if expired(state):
-            return {"failed": True, "errors": [f"{name}: time budget exceeded"]}
-        try:
-            return await fn(state)
-        except GraphBubbleUp:
-            raise  # interrupts (human review) are control flow, not failures
-        except Exception as exc:  # noqa: BLE001 - every failure must end in 'fail'
-            log.warning("node failed", extra={"node": name, "error": str(exc)[:300]})
-            return {"failed": True, "errors": [f"{name}: {type(exc).__name__}: {str(exc)[:300]}"]}
+        with telemetry.span(
+            f"workflow.node.{name}",
+            node=name,
+            scan_id=state.get("scan_id"),
+            retry_count=state.get("retry_count", 0),
+        ) as sp:
+            if expired(state):
+                code = ErrorCode.SCAN_TIMEOUT
+                sp.set_attribute("cg.error_code", str(code))
+                return {
+                    "failed": True,
+                    "error_code": str(code),
+                    "failed_step": name,
+                    "errors": [f"{name}: time budget exceeded [{code}]"],
+                }
+            try:
+                return await fn(state)
+            except GraphBubbleUp:
+                raise  # interrupts (human review) are control flow, not failures
+            except Exception as exc:  # noqa: BLE001 - every failure must end in 'fail'
+                code = classify(exc)
+                sp.record_exception(exc)
+                sp.set_attribute("cg.error_code", str(code))
+                from opentelemetry.trace import Status, StatusCode
+
+                sp.set_status(Status(StatusCode.ERROR, str(code)))
+                telemetry.record_error(code)
+                log.warning(
+                    "node failed",
+                    extra={
+                        "node": name,
+                        "step": name,
+                        "error_code": str(code),
+                        "error": str(exc)[:300],
+                    },
+                )
+                return {
+                    "failed": True,
+                    "error_code": str(code),
+                    "failed_step": name,
+                    "errors": [f"{name}: [{code}] {type(exc).__name__}: {str(exc)[:300]}"],
+                }
 
     node.__name__ = name
     return node
@@ -165,9 +213,25 @@ def build_graph(deps: Deps, checkpointer=None):
         if max_tokens is None:
             max_tokens = s.max_tokens_per_scan - tokens_used(state)
         if skill in LLM_SKILLS and max_tokens <= 0:
-            raise RuntimeError(f"token budget of {s.max_tokens_per_scan} per scan used up")
+            raise CodedError(
+                ErrorCode.BUDGET_EXCEEDED,
+                f"token budget of {s.max_tokens_per_scan} per scan used up",
+            )
         result, hop = await deps.agents.call(
             agent, skill, {**payload, "max_tokens": max_tokens}, state["scan_id"]
+        )
+        usage = result.get("usage") or {}
+        telemetry.record_step(agent, skill, hop.ms)
+        log.info(
+            "agent.step.finished",
+            extra={
+                "agent": agent,
+                "step": skill,
+                "duration_ms": hop.ms,
+                "tokens_in": int(usage.get("input_tokens", 0)),
+                "tokens_out": int(usage.get("output_tokens", 0)),
+                "scan_id": state["scan_id"],
+            },
         )
         return result, {
             **hop.as_dict(),
@@ -281,6 +345,8 @@ def build_graph(deps: Deps, checkpointer=None):
     async def build_report(state: ScanState) -> dict:
         rebuild = state.get("report_status") == "rejected"
         retry = state.get("retry_count", 0) + (1 if rebuild else 0)
+        if rebuild:
+            telemetry.record_retry("report", str(ErrorCode.VALIDATION_FAILED))
         result, hop = await call(
             state,
             "report-agent",
@@ -319,6 +385,7 @@ def build_graph(deps: Deps, checkpointer=None):
                 "judge": deps.judge_report,
             },
         )
+        telemetry.record_report_validation(bool(verdict["approved"]))
         return {
             "report_status": "approved" if verdict["approved"] else "rejected",
             "report_defects": verdict["defects"],
@@ -339,6 +406,9 @@ def build_graph(deps: Deps, checkpointer=None):
                 "diff": state.get("diff") if s.gate_scope == "changed" else None,
             },
         )
+        telemetry.record_pr_decision(
+            GATE_METRIC.get(decision.get("decision"), "block"), ms_since_start(state)
+        )
         return {"decision": decision, "trace": [hop]}
 
     async def human_review(state: ScanState) -> dict:
@@ -358,6 +428,7 @@ def build_graph(deps: Deps, checkpointer=None):
                     "override": {**human, "at": now()},
                 }
             )
+            telemetry.record_pr_decision("override")
         else:
             decision["reasons"] = [
                 *decision["reasons"],
@@ -389,10 +460,44 @@ def build_graph(deps: Deps, checkpointer=None):
             )
             hops.append(hop)
         _save_run(state, complete=bool(state.get("scan_complete")), report=report)
+        summary = report.get("summary") or {}
+        telemetry.record_changes(
+            summary.get("new", 0), summary.get("existing", 0), summary.get("fixed", 0)
+        )
+        changes = report.get("changes") or {}
+        for f in report.get("findings", []):  # identifiers only, never code (section 7.12)
+            log.info(
+                "finding.reported",
+                extra={
+                    "scan_id": state["scan_id"],
+                    "finding_id": f.get("id"),
+                    "file": f.get("file_path"),
+                    "severity": f.get("severity"),
+                    "category": f.get("category"),
+                    "change": changes.get(f.get("id"), ""),
+                    "repository": state.get("memory_repo") or state.get("repo"),
+                },
+            )
         return {"report_uri": uri, "status": "completed", "trace": hops}
 
     async def fail(state: ScanState) -> dict:
         update: dict = {"status": "failed", "failed": True}
+        code = state.get("error_code")
+        if state.get("report_status") == "rejected":
+            code = str(ErrorCode.VALIDATION_FAILED)
+            update["failed_step"] = "validate_report"
+        elif not code:
+            code = str(classify("; ".join(state.get("errors", [])[-1:])))
+        update["error_code"] = code
+        telemetry.record_error(code)
+        log.error(
+            "scan.failed",
+            extra={
+                "scan_id": state.get("scan_id"),
+                "error_code": code,
+                "step": state.get("failed_step") or update.get("failed_step"),
+            },
+        )
         if state.get("mode") == "pr":
             # decided here, not by pr-gate-agent: the failure may be that agent being down
             reason = "; ".join(state.get("errors", [])[-1:]) or "workflow failed"
@@ -404,6 +509,7 @@ def build_graph(deps: Deps, checkpointer=None):
                 "review_event": result.review_event,
                 "override": None,
             }
+            telemetry.record_pr_decision("fail_closed", ms_since_start(state))
             pr = state.get("pr") or {}
             if deps.github and pr.get("number"):
                 try:
@@ -439,6 +545,8 @@ def build_graph(deps: Deps, checkpointer=None):
                 fixed=summary.get("fixed", 0),
                 report_id=(report or {}).get("report_id"),
                 errors=list(state.get("errors", []))[-20:],
+                error_code=state.get("error_code"),
+                failed_step=state.get("failed_step"),
             )
         )
         if state.get("human_decision") is None:  # count each scan once, not again on override
@@ -452,13 +560,30 @@ def build_graph(deps: Deps, checkpointer=None):
             seconds = (datetime.fromisoformat(now()) - started).total_seconds()
         except ValueError:
             seconds = 0.0
+        if report is not None:
+            status = "ok"
+        elif state.get("error_code") == str(ErrorCode.SCAN_TIMEOUT):
+            status = "timeout"
+        else:
+            status = "failed"
+        u = usage_totals(state)
         telemetry.record_scan(
             mode=state.get("mode", "full"),
-            status="completed" if report is not None else "failed",
+            status=status,
             decision=(state.get("decision") or {}).get("decision"),
             seconds=seconds,
             findings=(report or {}).get("findings", []),
             rejected=int((state.get("validation") or {}).get("rejected", 0)),
+            tokens=u["input_tokens"] + u["output_tokens"],
+        )
+        log.info(
+            "scan.completed" if report is not None else "scan.finished_failed",
+            extra={
+                "scan_id": state.get("scan_id"),
+                "mode": state.get("mode", "full"),
+                "duration_ms": round(seconds * 1000),
+                "status": status,
+            },
         )
 
     # ------------------------------------------------------------- routing
@@ -525,7 +650,17 @@ def build_graph(deps: Deps, checkpointer=None):
         ("publish", publish),
     ]:
         g.add_node(name, guarded(name, fn))
-    g.add_node("scan", scan)  # branch failures are reported in group_reports
+
+    async def traced_scan(branch: ScanBranch) -> dict:
+        with telemetry.span(
+            "workflow.node.scan",
+            node="scan",
+            scan_id=branch["scan_id"],
+            files_count=len(branch["group"]),
+        ):
+            return await scan(branch)
+
+    g.add_node("scan", traced_scan)  # branch failures are reported in group_reports
     g.add_node("fail", fail)
 
     g.add_edge(START, "prepare_repo")

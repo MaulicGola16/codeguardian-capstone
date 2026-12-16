@@ -45,3 +45,6 @@ evaluation/pr_testset/
 
 # demo helper output (scripts/demo.py)
 demo-out/
+
+# VM settings written by infra/vm/start.sh
+.vm-settings

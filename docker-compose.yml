@@ -1,6 +1,8 @@
 # Local multi-service run: MCP servers (Phase 3), the five A2A agents and the
 # Orchestrator (Phase 9).
 #   docker compose up --build
+#   docker compose -f docker-compose.yml -f docker-compose.monitoring.yml up -d --build
+#       ... adds Prometheus, Grafana, Loki, Tempo, Alertmanager and exporters (v1.1)
 # Only the MCP servers (for local tools and tests) and the Orchestrator publish ports, on
 # 127.0.0.1. Agents have no published port: only containers on this network reach them,
 # and every call needs a token signed for that agent by the Orchestrator.
@@ -9,10 +11,12 @@ name: codeguardian
 
 services:
   repo-mcp:
+    restart: unless-stopped
     build:
       context: .
       dockerfile: mcp_servers/repo_mcp/Dockerfile
     environment:
+      METRICS_PORT: "9464"   # Prometheus scrapes /metrics here (monitoring stack)
       MCP_ALLOWED_HOSTS: "repo-mcp:8000,localhost:8101,127.0.0.1:8101"
       CG_ALLOWED_GIT_HOSTS: github.com
       CG_LOCAL_IMPORT_ROOT: /import   # lets import_local_repo copy the seeded repo
@@ -23,10 +27,12 @@ services:
       - "127.0.0.1:8101:8000"
 
   analysis-mcp:
+    restart: unless-stopped
     build:
       context: .
       dockerfile: mcp_servers/analysis_mcp/Dockerfile
     environment:
+      METRICS_PORT: "9464"   # Prometheus scrapes /metrics here (monitoring stack)
       MCP_ALLOWED_HOSTS: "analysis-mcp:8000,localhost:8102,127.0.0.1:8102"
     volumes:
       - work:/work:ro   # reads what repo-mcp cloned; cannot change it
@@ -34,10 +40,12 @@ services:
       - "127.0.0.1:8102:8000"
 
   github-mcp:
+    restart: unless-stopped
     build:
       context: .
       dockerfile: mcp_servers/github_mcp/Dockerfile
     environment:
+      METRICS_PORT: "9464"   # Prometheus scrapes /metrics here (monitoring stack)
       MCP_ALLOWED_HOSTS: "github-mcp:8000,localhost:8103,127.0.0.1:8103"
       GITHUB_READ_TOKEN: ${GITHUB_READ_TOKEN:-}
       GITHUB_WRITE_TOKEN: ${GITHUB_WRITE_TOKEN:-}
@@ -49,10 +57,12 @@ services:
 
   # ---------------------------------------------------------------- A2A agents (Phase 9)
   scanner-agent:
+    restart: unless-stopped
     build:
       context: .
       dockerfile: services/scanner_agent/Dockerfile
     environment: &agent-common
+      METRICS_PORT: "9464"   # Prometheus scrapes /metrics here (monitoring stack)
       A2A_SHARED_SECRET: ${A2A_SHARED_SECRET:?set A2A_SHARED_SECRET in .env}
       A2A_PUBLIC_URL: http://scanner-agent:8000/
       LOG_LEVEL: ${LOG_LEVEL:-INFO}
@@ -68,13 +78,16 @@ services:
       MAX_LLM_FILES: ${MAX_LLM_FILES:-12}
       MAX_TOOL_CALLS: ${MAX_TOOL_CALLS:-120}
       LLM_CONCURRENCY: ${LLM_CONCURRENCY:-4}
+      RAG_TOP_K: ${RAG_TOP_K:-4}
     depends_on: [repo-mcp, analysis-mcp]
 
   validator-agent:
+    restart: unless-stopped
     build:
       context: .
       dockerfile: services/code_validator_agent/Dockerfile
     environment:
+      METRICS_PORT: "9464"   # Prometheus scrapes /metrics here (monitoring stack)
       <<: *agent-common
       A2A_PUBLIC_URL: http://validator-agent:8000/
       COSMOS_ENDPOINT: ${COSMOS_ENDPOINT:-}
@@ -83,19 +96,23 @@ services:
     depends_on: [repo-mcp, analysis-mcp]
 
   report-agent:
+    restart: unless-stopped
     build:
       context: .
       dockerfile: services/report_agent/Dockerfile
     environment:
+      METRICS_PORT: "9464"   # Prometheus scrapes /metrics here (monitoring stack)
       A2A_SHARED_SECRET: ${A2A_SHARED_SECRET:?set A2A_SHARED_SECRET in .env}
       A2A_PUBLIC_URL: http://report-agent:8000/
       LOG_LEVEL: ${LOG_LEVEL:-INFO}
 
   report-validator-agent:
+    restart: unless-stopped
     build:
       context: .
       dockerfile: services/report_validator_agent/Dockerfile
     environment:
+      METRICS_PORT: "9464"   # Prometheus scrapes /metrics here (monitoring stack)
       A2A_SHARED_SECRET: ${A2A_SHARED_SECRET:?set A2A_SHARED_SECRET in .env}
       A2A_PUBLIC_URL: http://report-validator-agent:8000/
       LOG_LEVEL: ${LOG_LEVEL:-INFO}
@@ -107,10 +124,12 @@ services:
     depends_on: [repo-mcp, analysis-mcp]
 
   pr-gate-agent:
+    restart: unless-stopped
     build:
       context: .
       dockerfile: services/pr_gate_agent/Dockerfile
     environment:
+      METRICS_PORT: "9464"   # Prometheus scrapes /metrics here (monitoring stack)
       A2A_SHARED_SECRET: ${A2A_SHARED_SECRET:?set A2A_SHARED_SECRET in .env}
       A2A_PUBLIC_URL: http://pr-gate-agent:8000/
       LOG_LEVEL: ${LOG_LEVEL:-INFO}
@@ -119,10 +138,12 @@ services:
 
   # ---------------------------------------------------------------- Orchestrator
   orchestrator:
+    restart: unless-stopped
     build:
       context: .
       dockerfile: services/orchestrator/Dockerfile
     environment:
+      METRICS_PORT: "9464"   # Prometheus scrapes /metrics here (monitoring stack)
       A2A_ENABLED: "true"
       A2A_SHARED_SECRET: ${A2A_SHARED_SECRET:?set A2A_SHARED_SECRET in .env}
       A2A_TIMEOUT_SECONDS: ${A2A_TIMEOUT_SECONDS:-180}

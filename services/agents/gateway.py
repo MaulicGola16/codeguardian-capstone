@@ -70,14 +70,27 @@ class LocalAgents:
     async def call(self, agent: str, skill: str, payload: dict, scan_id: str) -> tuple[dict, Hop]:
         if agent not in self._runtimes:
             self._runtimes[agent] = self.runtime_for(agent)
+        from common import telemetry
+        from common.errors import classify
+
         started = time.monotonic()
         token = scan_id_var.set(scan_id)
         try:
-            result = await SKILLS[agent][skill](
-                json.loads(json.dumps(payload)), self._runtimes[agent]
-            )
+            with telemetry.span(
+                telemetry.SKILL_SPANS.get(skill, f"agent.{skill}"),
+                agent=agent,
+                step=skill,
+                scan_id=scan_id,
+            ):
+                result = await SKILLS[agent][skill](
+                    json.loads(json.dumps(payload)), self._runtimes[agent]
+                )
         except Exception as exc:
-            raise AgentCallError(f"{agent}.{skill} failed: {type(exc).__name__}: {exc}") from exc
+            code = classify(exc)
+            telemetry.record_error(code, agent)
+            raise AgentCallError(
+                f"[{code}] {agent}.{skill} failed: {type(exc).__name__}: {exc}"
+            ) from exc
         finally:
             scan_id_var.reset(token)
         record_agent_usage(agent, skill, result.get("usage"))
@@ -219,9 +232,13 @@ class A2AAgents:
                     )
                     await self._forget(agent)
                     if attempt <= self.retries:
-                        await asyncio.sleep(1)
+                        from common.telemetry import record_retry
+
+                        record_retry("a2a", "A2A_UNREACHABLE")
+                        await asyncio.sleep(2 ** (attempt - 1))  # exponential backoff
             raise AgentCallError(
-                f"{agent}.{skill} unreachable after {self.retries + 1} attempt(s): {last_error}"
+                f"[A2A_UNREACHABLE] {agent}.{skill} unreachable after {self.retries + 1} "
+                f"attempt(s): {last_error}"
             )
         finally:
             scan_id_var.reset(token)

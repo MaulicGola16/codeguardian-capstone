@@ -1,0 +1,17 @@
+# HTTPS in front of the stack on the VM (certificate from Let's Encrypt, automatic).
+# Public: only the GitHub webhook and /health. Everything else (UI, API, Grafana) only
+# from ALLOWED_IPS (your IP). Prometheus and Alertmanager stay on 127.0.0.1 (use an SSH
+# tunnel). Order matters: a route runs top to bottom and the first proxy answers.
+{$CADDY_DOMAIN} {
+	encode gzip
+	route {
+		@public path /webhooks/github /health
+		reverse_proxy @public orchestrator:8000
+
+		@outsiders not remote_ip {$ALLOWED_IPS}
+		respond @outsiders "Forbidden" 403
+
+		reverse_proxy /grafana* grafana:3000
+		reverse_proxy orchestrator:8000
+	}
+}

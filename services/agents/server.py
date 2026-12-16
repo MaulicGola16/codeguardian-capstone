@@ -30,14 +30,16 @@ from a2a.server.tasks.task_updater import TaskUpdater
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
 
+from common import telemetry
 from common.a2a_auth import TokenError, verify_token
+from common.errors import classify
 from common.logging import get_logger, scan_id_var
 from common.telemetry import record_agent_usage
 from services.agents.cards import JSON, agent_card
 from services.agents.skills import SKILLS, Runtime
 
 log = get_logger(__name__)
-PUBLIC_PATHS = {"/.well-known/agent-card.json", "/health"}
+PUBLIC_PATHS = {"/.well-known/agent-card.json", "/health", "/ready"}
 
 
 def json_part(data: dict) -> T.Part:
@@ -83,6 +85,14 @@ class SkillExecutor(AgentExecutor):
                 "scan_id": scan_id,
             },
         )
+        span_cm = telemetry.span(
+            telemetry.SKILL_SPANS.get(skill, f"agent.{skill}"),
+            agent=self.agent,
+            step=skill,
+            scan_id=scan_id,
+            task_id=context.task_id,
+        )
+        sp = span_cm.__enter__()
         try:
             if skill not in self.skills:
                 raise ValueError(
@@ -105,18 +115,26 @@ class SkillExecutor(AgentExecutor):
                 },
             )
         except Exception as exc:  # noqa: BLE001 - reported to the caller as a failed task
+            code = classify(exc)
+            sp.record_exception(exc)
+            sp.set_attribute("cg.error_code", str(code))
+            telemetry.record_error(code, self.agent)
+            record_agent_usage(self.agent, skill, None, ok=False)
             log.exception(
                 "a2a task failed",
                 extra={
                     "agent": self.agent,
                     "skill": skill,
+                    "step": skill,
                     "task_id": context.task_id,
                     "scan_id": scan_id,
+                    "error_code": str(code),
                 },
             )
-            error = {"error": f"{type(exc).__name__}: {str(exc)[:500]}"}
+            error = {"error": f"[{code}] {type(exc).__name__}: {str(exc)[:500]}"}
             await updater.failed(updater.new_agent_message([json_part(error)]))
         finally:
+            span_cm.__exit__(None, None, None)
             scan_id_var.reset(token)
 
     async def cancel(self, context, event_queue) -> None:
@@ -163,6 +181,18 @@ def create_agent_app(
     @app.get("/health")
     def health() -> dict:
         return {"status": "ok", "agent": agent}
+
+    @app.get("/ready")
+    async def ready() -> JSONResponse:
+        """Dependencies answer (Azure OpenAI, AI Search, MCP servers, Cosmos DB)."""
+        from common.config import get_settings
+        from common.readiness import agent_checks, run_checks
+
+        ok, checks = await run_checks(agent_checks(agent, get_settings()))
+        return JSONResponse(
+            {"status": "ready" if ok else "not_ready", "agent": agent, "checks": checks},
+            status_code=200 if ok else 503,
+        )
 
     add_a2a_routes_to_fastapi(
         app,

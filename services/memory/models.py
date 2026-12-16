@@ -56,5 +56,7 @@ class RunRecord(BaseModel):
     fixed: int = 0
     report_id: str | None = None
     errors: list[str] = Field(default_factory=list)
+    error_code: str | None = None  # error taxonomy code when the run failed (v1.1, 7.9)
+    failed_step: str | None = None
     pr: dict | None = None  # owner, repo, number, head_sha (PR scans)
     decision: dict | None = None  # gate decision, including any reviewer override

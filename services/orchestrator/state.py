@@ -60,6 +60,8 @@ class ScanState(TypedDict, total=False):
 
     status: str  # running | awaiting_review | completed | failed
     failed: bool
+    error_code: str | None  # error taxonomy code of the failure (common/errors.py)
+    failed_step: str | None  # graph node that failed
     errors: Annotated[list[str], operator.add]
     trace: Annotated[list[dict], operator.add]  # one entry per agent call (A2A hop)
 

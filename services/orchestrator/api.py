@@ -26,17 +26,26 @@ import re
 from contextlib import asynccontextmanager
 from typing import Annotated, Literal
 
-from fastapi import Depends, FastAPI, Header, HTTPException, Query, status
-from fastapi.responses import FileResponse, HTMLResponse, RedirectResponse
+from fastapi import Depends, FastAPI, Header, HTTPException, Query, Request, status
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, RedirectResponse
 from pydantic import BaseModel, Field, model_validator
 
 from common.config import get_settings
-from common.logging import configure_logging
+from common.logging import configure_logging, get_logger
 from services.memory.checkpointer import async_sqlite_checkpointer
 from services.memory.store import memory_from_settings
 from services.orchestrator.graph import Deps, build_graph
 from services.orchestrator.service import Orchestrator
 from services.orchestrator.storage import LocalReportStore
+
+log = get_logger(__name__)
+
+
+def now_iso() -> str:
+    from datetime import UTC, datetime
+
+    return datetime.now(UTC).isoformat(timespec="seconds")
+
 
 _REPO_ID = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,99}$")
 _SCAN_ID = re.compile(r"^[A-Za-z0-9_-]{1,80}$")
@@ -104,9 +113,9 @@ def create_app(orchestrator: Orchestrator | None = None, token: str | None = Non
             yield
             return
         configure_logging()
-        from common.telemetry import configure_telemetry
+        from common.telemetry import setup_telemetry
 
-        configure_telemetry("orchestrator")
+        setup_telemetry("orchestrator")
         s = get_settings()
         from services.agents.gateway import gateway_from_settings
         from services.pr_gate_agent.publisher import McpGitHub
@@ -148,6 +157,69 @@ def create_app(orchestrator: Orchestrator | None = None, token: str | None = Non
     @app.get("/health")
     def health() -> dict:
         return {"status": "ok"}
+
+    # ------------------------------------------------------------- alerts (v1.1, 7.7)
+    from collections import deque
+
+    alerts: deque = deque(maxlen=200)
+
+    @app.post("/alerts/webhook", include_in_schema=False)
+    async def alert_webhook(
+        request: Request, authorization: Annotated[str | None, Header()] = None
+    ) -> dict:
+        """Receiver for Alertmanager: every alert is logged (Loki) and kept for the UI."""
+        token = os.environ.get("ALERT_WEBHOOK_TOKEN", "")
+        given = (authorization or "").removeprefix("Bearer ").strip()
+        if not token or not hmac.compare_digest(given.encode(), token.encode()):
+            raise HTTPException(status.HTTP_401_UNAUTHORIZED, "missing or wrong alert token")
+        body = await request.json()
+        for a in body.get("alerts", [])[:50]:
+            labels, notes = a.get("labels", {}), a.get("annotations", {})
+            item = {
+                "alertname": str(labels.get("alertname", ""))[:100],
+                "severity": str(labels.get("severity", ""))[:20],
+                "service": str(labels.get("service") or labels.get("name") or "")[:100],
+                "status": str(a.get("status", ""))[:20],
+                "summary": str(notes.get("summary", ""))[:300],
+                "runbook": str(notes.get("runbook", ""))[:200],
+                "starts_at": str(a.get("startsAt", ""))[:40],
+                "ends_at": str(a.get("endsAt", ""))[:40],
+                "received_at": now_iso(),
+            }
+            alerts.appendleft(item)
+            log.warning("alert.received", extra={k: v for k, v in item.items() if v})
+        return {"received": len(body.get("alerts", []))}
+
+    @app.get("/alerts", dependencies=auth)
+    def list_alerts(limit: Annotated[int, Query(ge=1, le=200)] = 50) -> dict:
+        """Recent alert notifications (newest first) and the ones still firing."""
+        latest: dict = {}
+        for a in reversed(alerts):
+            latest[(a["alertname"], a["service"])] = a
+        firing = [a for a in latest.values() if a["status"] == "firing"]
+        return {"alerts": list(alerts)[:limit], "firing": firing}
+
+    @app.get("/ready")
+    async def ready(o: Orch) -> JSONResponse:
+        """Dependencies answer: Cosmos DB (memory), each agent, github-mcp."""
+        from common.readiness import cosmos_check, health_check, run_checks
+
+        s = o.deps.settings
+        checks = {"cosmos_db": cosmos_check(s), "github_mcp": health_check(s.github_mcp_url)}
+        if s.a2a_enabled:
+            for name, url in {
+                "scanner_agent": s.scanner_a2a_url,
+                "validator_agent": s.validator_a2a_url,
+                "report_agent": s.report_a2a_url,
+                "report_validator_agent": s.report_validator_a2a_url,
+                "pr_gate_agent": s.prgate_a2a_url,
+            }.items():
+                checks[name] = health_check(url)
+        ok, results = await run_checks(checks)
+        return JSONResponse(
+            {"status": "ready" if ok else "not_ready", "checks": results},
+            status_code=200 if ok else 503,
+        )
 
     # ------------------------------------------------------------- demo UI (Phase 14)
 
@@ -191,6 +263,7 @@ def create_app(orchestrator: Orchestrator | None = None, token: str | None = Non
             "max_tokens_per_scan": s.max_tokens_per_scan,
             "agents_via": o.deps.agents.mode,
             "override_reviewers": [r.strip() for r in s.override_reviewers.split(",") if r.strip()],
+            "grafana_url": os.environ.get("GRAFANA_PUBLIC_URL", "http://localhost:3000/"),
         }
 
     @app.get("/scans", dependencies=auth)
@@ -256,6 +329,9 @@ def create_app(orchestrator: Orchestrator | None = None, token: str | None = Non
             raise HTTPException(
                 status.HTTP_404_NOT_FOUND, f"no finding {req.finding_id!r} in {repo}"
             )
+        from common.telemetry import record_feedback
+
+        record_feedback(req.decision)
         entry = o.deps.memory.add_feedback(
             FeedbackEntry(
                 repo=repo,
@@ -296,4 +372,13 @@ def create_app(orchestrator: Orchestrator | None = None, token: str | None = Non
     return app
 
 
-app = create_app()
+def _served_app():
+    """The ASGI app uvicorn serves: telemetry is set up first so server spans continue
+    the caller's trace (GitHub webhook, UI)."""
+    from common.telemetry import instrument_asgi, setup_telemetry
+
+    setup_telemetry("orchestrator")
+    return instrument_asgi(create_app())
+
+
+app = _served_app()
