@@ -189,3 +189,10 @@ Docker Hub (2026-12-16): the 9 app images are public as `maulic16/codeguardian-<
 now pulls (`BUILD=1` builds instead). Publish new code: `docker compose build && docker
 compose push` on the dev PC (Docker Desktop signed in as maulic16), then start.sh on the
 VM. Verified on the VM: 9 containers on Hub images, 27/27 targets, scan 41 s.
+Prompt-injection security event (v1.1 Phase 18 requirement, uncommitted at time of
+writing): `common/injection.py` detects text addressing the reviewing model; the scanner
+logs WARNING "security event: possible prompt injection in scanned code" (event_type
+security; file, kinds, line numbers only), counts `cg.security.events`, stores it in the
+scan status (`security_events`); dashboard 5 panel, query pack #13, `tests/test_injection.py`.
+Verified locally on the seeded repo (shop/db.py lines 23-25). Not yet on Docker Hub/VM.
+`docs/demo-script.md` rewritten as the 25-minute v1.1 run sheet for the VM.

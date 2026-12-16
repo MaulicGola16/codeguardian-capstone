@@ -871,6 +871,14 @@ def errors() -> Board:
         w=12,
         h=8,
     )
+    b.logs(
+        "Security events: prompt injection in scanned code",
+        '{job="codeguardian"} |= "security event"',
+        h=6,
+        desc="Scanned files whose text addresses the reviewing model (common/injection.py). "
+        "Each line names the file, the pattern kinds and line numbers, never the text. "
+        "Counter: cg_security_events_total.",
+    )
     return b
 
 

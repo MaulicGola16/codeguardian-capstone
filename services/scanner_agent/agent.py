@@ -22,6 +22,7 @@ from dataclasses import dataclass, field
 from pydantic import BaseModel, Field
 
 from common.config import Settings, get_settings
+from common.injection import find_injection, summarize
 from common.logging import get_logger
 from common.models import Finding
 from rag.documents import count_tokens
@@ -72,6 +73,8 @@ class ScanResult(BaseModel):
     rejected: list[dict] = Field(default_factory=list)
     static_tools: list[dict] = Field(default_factory=list)
     errors: list[str] = Field(default_factory=list)
+    # files whose text looks like instructions to the model: kinds and line numbers only
+    security_events: list[dict] = Field(default_factory=list)
     tool_calls: int = 0
     llm_calls: int = 0
     seconds: float = 0.0
@@ -259,6 +262,31 @@ class ScannerAgent:
             lines = kept
         return lines, truncated
 
+    @staticmethod
+    def _flag_injection(path: str, lines: list[str], result: ScanResult) -> None:
+        """Security event when scanned code addresses the reviewing model. The scan goes
+        on: the file is still reviewed as untrusted data and the gate decides in code."""
+        hits = find_injection(lines)
+        if not hits:
+            return
+        from common.telemetry import record_security_event
+
+        summary = summarize(hits)
+        record_security_event("prompt_injection_suspected")
+        result.security_events.append(
+            {"type": "prompt_injection_suspected", "path": path, **summary}
+        )
+        log.warning(
+            "security event: possible prompt injection in scanned code",
+            extra={
+                "event_type": "security",
+                "security_event": "prompt_injection_suspected",
+                "repo": result.repo,
+                "path": path,
+                **summary,
+            },
+        )
+
     async def _analyse_files(
         self,
         repo: str,
@@ -285,6 +313,7 @@ class ScannerAgent:
                     if sum(1 for line in lines if line.strip()) < 3:
                         result.skipped.append({"path": target.path, "reason": "too short"})
                         return
+                    self._flag_injection(target.path, lines, result)
                     file_static = [f for f in static if f.file_path == target.path]
                     analysis = await analyst.analyse(
                         target, lines, file_static, truncated=truncated

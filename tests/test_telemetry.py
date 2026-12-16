@@ -197,3 +197,11 @@ def test_alert_counters_exist_at_zero_and_webhook_events_are_bounded(reader):
     assert not any("made-up" in e for e, _ in outcomes)
     decisions = {a["decision"] for a, _ in data["cg.pr.decisions"]}
     assert {"approve", "warn", "block", "override", "fail_closed"} <= decisions
+
+
+def test_security_events_counter(reader):
+    telemetry.record_security_event("prompt_injection_suspected")
+    telemetry.record_security_event("made-up")  # unknown kinds collapse to one series
+    points = collect(reader)["cg.security.events"]
+    assert ({"type": "prompt_injection_suspected"}, 1) in points
+    assert ({"type": "other"}, 1) in points

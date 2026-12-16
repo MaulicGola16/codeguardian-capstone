@@ -691,6 +691,45 @@
     "enableLogDetails": true,
     "prettifyLogMessage": false
    }
+  },
+  {
+   "type": "logs",
+   "title": "Security events: prompt injection in scanned code",
+   "description": "Scanned files whose text addresses the reviewing model (common/injection.py). Each line names the file, the pattern kinds and line numbers, never the text. Counter: cg_security_events_total.",
+   "id": 17,
+   "datasource": {
+    "type": "loki",
+    "uid": "loki"
+   },
+   "gridPos": {
+    "x": 0,
+    "y": 60,
+    "w": 24,
+    "h": 6
+   },
+   "targets": [
+    {
+     "datasource": {
+      "type": "loki",
+      "uid": "loki"
+     },
+     "expr": "{job=\"codeguardian\"} |= \"security event\"",
+     "refId": "A",
+     "queryType": "range",
+     "legendFormat": ""
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {},
+    "overrides": []
+   },
+   "options": {
+    "showTime": true,
+    "wrapLogMessage": true,
+    "sortOrder": "Descending",
+    "enableLogDetails": true,
+    "prettifyLogMessage": false
+   }
   }
  ]
 }

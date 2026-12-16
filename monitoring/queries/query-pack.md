@@ -77,3 +77,12 @@ sum by (outcome) (increase(cg_webhook_events_total[1h]))
 ```traceql
 { span.cg.scan_id = "scan-7bd6f798fa37" && duration > 10s }
 ```
+
+**13. Prompt-injection attempts in scanned code** (security events; file, pattern kinds
+and line numbers only, never the text)
+```logql
+{job="codeguardian"} |= "security event" | json | security_event="prompt_injection_suspected"
+```
+```promql
+sum(increase(cg_security_events_total{type="prompt_injection_suspected"}[24h]))
+```

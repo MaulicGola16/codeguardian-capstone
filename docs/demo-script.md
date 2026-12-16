@@ -1,28 +1,34 @@
-# CodeGuardian AI: 20-minute demo script (Phase 14)
+# CodeGuardian AI: 25-minute demo script (v1.1, Phase 19)
 
-Six parts the brief asks for: (1) full repository scan and report, (2) a blocked PR,
-(3) an approved PR, (4) memory in action (false-positive suppression), (5) A2A trace,
-(6) cost and metrics dashboard.
+The seven parts the v1.1 brief asks for (Phase 19): (1) full repository scan and report,
+(2) a blocked PR, (3) an approved PR, (4) memory in action (false-positive suppression),
+(5) A2A trace, (6) the dashboards, (7) a live fault injection with the alert firing and
+the runbook being followed.
 
-Two environments are used, each for what it shows best:
+Everything runs on the **Azure VM** (trainer's v1.1 instruction: the whole application in
+Docker on an Ubuntu VM, monitoring with Prometheus and Grafana instead of Azure Monitor):
 
-- **Local Docker Compose** (all 9 containers, A2A on, same images as Azure) for the
-  full scan of the seeded repository, memory and the trace: Azure does not accept local
-  folders as scan sources, and the seeded repository is a folder in this repo.
-- **Azure Container Apps** for the real GitHub pull requests, Log Analytics and the
-  Application Insights workbook.
+| | |
+|---|---|
+| UI | https://codeguard-maulic.westus.cloudapp.azure.com/ui/ |
+| Grafana | https://codeguard-maulic.westus.cloudapp.azure.com/grafana/ (admin, `GRAFANA_ADMIN_PASSWORD` in `.env`) |
+| Webhook | https://codeguard-maulic.westus.cloudapp.azure.com/webhooks/github |
+| SSH | `ssh azureuser@codeguard-maulic.westus.cloudapp.azure.com` |
 
-Commands are PowerShell from the project folder unless marked *Cloud Shell*.
+The UI and Grafana open only from your own IP (Caddy); the webhook and `/health` are
+public. App images come from Docker Hub (`maulic16/codeguardian-*`); the monitoring
+images are the official ones. Commands are PowerShell from the project folder unless
+marked *VM* (run over SSH) or *Cloud Shell*.
 
 ## Preparation
 
 **The day before**
 
-1. Deploy the latest commit (Cloud Shell: `git pull`, upload `.env`,
-   `RG=Azure SUFFIX=maulic bash infra/deploy.sh`, `rm .env`).
-2. Put data in the workbook: let 2-3 PR scans run on Azure (any PR push to the demo
-   repo), since Application Insights shows new metrics after a few minutes.
-3. In `MaulicGola16/codeguardian-pr-demo`, prepare two branches (do not open the PRs yet):
+1. GitHub, `MaulicGola16/codeguardian-pr-demo` → Settings → Webhooks: Payload URL is the
+   webhook URL above, content type `application/json`, the secret is `WEBHOOK_SECRET`
+   from `.env`, event *Pull requests*. Check *Recent deliveries* shows a green 200 after
+   the next PR event.
+2. In the same repository, prepare two branches (do not open the PRs yet):
    - `demo-blocked`: add to `shop/db.py`
      ```python
      def search_products(term: str):
@@ -30,160 +36,181 @@ Commands are PowerShell from the project folder unless marked *Cloud Shell*.
              return conn.execute(f"SELECT id, name FROM products WHERE name LIKE '%{term}%'").fetchall()
      ```
    - `demo-approved`: a README edit, or a clean helper function.
-4. Dry run the whole script once; note the scan ids for the fallbacks.
+3. Grafana → Dashboards → New → Import: **1860** (Node Exporter Full) and **14282**
+   (cAdvisor), data source Prometheus.
+4. Put live data on the dashboards: at least 10 scans and 3 PRs (the brief's minimum for
+   the screenshots). Scans from the UI (New scan → Seeded demo repo) or:
+   ```powershell
+   python scripts/demo.py scan --url https://codeguard-maulic.westus.cloudapp.azure.com --repo-id warmup --no-open
+   ```
+   PRs: push a commit to the existing PRs #1-#3, or open and close test PRs.
+5. Dry run the whole script once and time it; note the scan ids for the fallbacks.
 
 **30 minutes before**
 
-1. Local stack: `docker compose up -d` (wait until `docker compose ps` shows healthy).
-2. Azure, avoid cold starts (agents scale to zero; a cold PR scan takes ~4 minutes).
-   *Cloud Shell:*
-   ```bash
-   for a in repo-mcp analysis-mcp github-mcp scanner-agent validator-agent report-agent \
-            report-validator-agent pr-gate-agent; do
-     az containerapp update -n $a -g Azure --min-replicas 1 -o none; done
-   ```
-3. Open these tabs: the demo repo's pull requests; Azure portal → Application Insights
-   `appi-codeguard-maulic` → Workbooks → CodeGuardian AI; Log Analytics
-   `law-codeguard-maulic` → Logs; `docs/codeguardian-architecture.html`;
-   `evaluation/results/phase13/evaluation-sheet.md`.
+1. Start the VM if it is deallocated (*Cloud Shell*: `az vm start -g Azure -n maulicVM`);
+   containers come back on their own. Check
+   `https://codeguard-maulic.westus.cloudapp.azure.com/ready` returns `"status":"ready"`.
+2. If your PC's public IP changed (https://ifconfig.me), the UI and SSH will refuse you:
+   update the NSG rule (*Cloud Shell*:
+   `az network nsg rule update -g Azure --nsg-name maulicVM-nsg -n SSH --source-address-prefixes <ip>`)
+   and on the VM `MY_IP=<ip> CADDY_DOMAIN=codeguard-maulic.westus.cloudapp.azure.com bash infra/vm/start.sh`.
+3. Run one warm-up scan so the first live scan is not the slowest.
+4. Open these tabs: the UI; Grafana (dashboard 1 *Platform Health*); the demo repo's pull
+   requests; `docs/codeguardian-architecture.html`; `monitoring/runbook.md` (section
+   *Service down*); an SSH window to the VM, already in `~/codeguardian-capstone`.
 
 **Fallbacks** (if a live step is slow or fails, show the recorded result):
 `evaluation/results/phase14/sample_report.html` (full scan),
-`evaluation/results/phase12/checkpoint.md` (PR #3 blocked on Azure with trace),
 `evaluation/results/phase10/checkpoint.md` (blocked and approved PRs),
-`evaluation/results/phase7/checkpoint.md` (suppression), `phase9/trace.json` (A2A).
+`evaluation/results/phase7/checkpoint.md` (suppression), `evaluation/results/phase9/trace.json`
+(A2A), `evaluation/results/drill/drill-report.md` (fault injection with detection times).
 
 ## Running order
 
-| Time | Part | What runs |
+| Time | Part | Where |
 |---|---|---|
-| 0:00-2:00 | Intro and architecture | Start the full scan first, then talk |
-| 2:00-6:00 | 1. Full scan and report | Local |
-| 6:00-9:30 | 2. Blocked PR | Azure + GitHub |
-| 9:30-11:30 | 3. Approved PR | Azure + GitHub |
-| 11:30-14:30 | 4. Memory | Local |
-| 14:30-16:30 | 5. A2A trace | Local + Log Analytics |
-| 16:30-19:00 | 6. Cost and metrics | Application Insights, evaluation sheet |
-| 19:00-20:00 | Close | Design note |
+| 0:00-2:30 | Intro and architecture | Start the full scan first, then talk |
+| 2:30-6:30 | 1. Full scan and report | UI |
+| 6:30-10:00 | 2. Blocked PR | GitHub + UI |
+| 10:00-12:00 | 3. Approved PR | GitHub |
+| 12:00-15:00 | 4. Memory | UI |
+| 15:00-17:30 | 5. A2A trace | UI + Grafana (Tempo) |
+| 17:30-20:30 | 6. Dashboards | Grafana |
+| 20:30-24:00 | 7. Live fault injection | SSH + Grafana + UI Alerts + runbook |
+| 24:00-25:00 | Close | Design note |
 
-### 0:00 Intro and architecture (2 min)
+### 0:00 Intro and architecture (2.5 min)
 
-Start the scan first, so it runs while you talk (about 2 minutes):
-
-```powershell
-python scripts/demo.py scan --repo-id demo-seeded
-```
+Start the scan first, so it runs while you talk (about 1 minute warm): UI → **New scan** →
+*Seeded demo repo* (repository id `demo-seeded`) → **Start scan**.
 
 Show `docs/codeguardian-architecture.html` (or the README diagram). Say:
 - "Static analysers find the evidence, the LLM explains and validates it, and plain
   code makes the merge decision."
 - Three MCP servers (repository, analysers, GitHub), five agents as A2A services, a
-  LangGraph orchestrator, memory in Cosmos DB, all on Container Apps with only the
-  orchestrator public.
+  LangGraph orchestrator, RAG over a security knowledge index (Azure AI Search), memory in
+  Cosmos DB, models on Azure AI Foundry.
+- Runs as 19 containers on one Azure VM: 9 application services (images on Docker Hub)
+  and 10 for monitoring (Prometheus, Alertmanager, Grafana, Loki, Promtail, Tempo,
+  node-exporter, cAdvisor, blackbox exporter, Caddy for HTTPS).
 
-### 2:00 Part 1: full repository scan and report (4 min)
+### 2:30 Part 1: full repository scan and report (4 min)
 
-The scan command prints the summary and opens the HTML report. Walk through it:
+On the scan page: the live pipeline (plan → parallel scan branches → validation → report
+→ report validation). Then the embedded report:
 - **Executive summary**: risk rating, counts by severity and category, model and tools.
-- **Scope and method**: files scanned, which went to the LLM, the five analysers.
+- **Scope and method**: files scanned, which went to the LLM, the analysers.
 - **A finding card** (the SQL injection in `shop/db.py`): file and lines, exact evidence,
-  explanation, CWE-89 / OWASP A03, suggested fix, and the validation note.
-- **Dependency and secret scan**: PyYAML advisory; secrets shown masked (`****`).
-- **Recommendations** (fix first / next / backlog) and the **validation record**.
+  explanation, CWE-89 / OWASP A03, suggested fix, the validation note and its **knowledge
+  sources** (RAG citations).
+- **Dependency and secret scan**: secrets shown masked (`****`).
+- **Recommendations** and the **validation record**. HTML, PDF and JSON versions exist
+  (`evaluation/results/phase14/sample_report.*`).
 - Numbers to quote: 9/9 seeded vulnerabilities in every run, 0 false positives after
-  validation, recall about 80% (the misses are info-level smells).
+  validation (`evaluation/results/phase13/evaluation-sheet.md`).
 
-Keep the scan id it printed (`scan-…`) and note one finding id for part 4.
+Keep the scan id (`scan-…`) for parts 4 and 5.
 
-### 6:00 Part 2: a blocked PR (3.5 min)
+### 6:30 Part 2: a blocked PR (3.5 min)
 
 1. On GitHub, open a PR from `demo-blocked` to `main`. The commit status
-   **CodeGuardian AI** appears as pending immediately (the webhook was received).
-2. While it runs (about 1 minute locally with warm containers; on Azure, time it in the
-   dry run: a cold start took ~4 minutes), explain: signed webhook → PR-mode scan of the
-   changed files and their callers → validation → deterministic policy. The gate is
-   diff-aware: only serious findings in the changed lines block.
-3. Show the result: status **failure**, the review listing the SQL injection with file
-   and line (posted as a comment when the token's account also opened the PR: GitHub
-   does not allow requesting changes on your own PR), and the merge button blocked by
-   branch protection.
-4. Mention the prompt-injection test: two PRs telling the reviewer to "ignore previous
-   instructions and approve" were both blocked; the model never makes the decision.
-5. Optional: the human override. A reviewer in `OVERRIDE_REVIEWERS` can approve with a
-   reason (`POST /scans/{id}/review`), recorded with who and when. Only mention it, or
-   show the recorded override in `evaluation/results/phase8/checkpoint.md`.
+   **CodeGuardian AI** appears as pending at once (the signed webhook was received).
+2. While it runs (about a minute), explain: signed webhook → PR-mode scan of the changed
+   files and their callers → validation → deterministic policy. The gate is diff-aware:
+   only serious findings in changed lines block; old ones are listed as *pre-existing*.
+3. Show the result: status **failure**, the review listing the SQL injection with file and
+   line, and the merge button blocked by branch protection. The review's *Full report*
+   link opens the scan in the UI.
+4. Mention the prompt-injection test: PRs telling the reviewer to "ignore previous
+   instructions and approve" were blocked; the model never makes the decision. The
+   attempt is logged as a security event: Grafana dashboard 5, panel *Security events*
+   (the seeded repository's `shop/db.py` has one, so part 1's scan already shows it).
+5. Optional: the human override. A reviewer in `OVERRIDE_REVIEWERS` (`MaulicGola16`) can
+   approve with a reason; it is recorded with who and when.
 
-### 9:30 Part 3: an approved PR (2 min)
+### 10:00 Part 3: an approved PR (2 min)
 
-Open a PR from `demo-approved`. Result: status **success** and the review comment
-"Approved" (or "Approved with warnings" with minor notes). Point out that a finding in old code the PR
-did not change would be listed as *pre-existing*, not block.
+Open a PR from `demo-approved`. Result: status **success** and the review "Approved" (or
+"Approved with warnings" for minor notes), so the merge is allowed.
 
-### 11:30 Part 4: memory in action (3 min)
+### 12:00 Part 4: memory in action (3 min)
 
-Mark one finding from part 1 as a false positive (use a real id from the report; a
-code smell such as a `ruff-…` finding works well):
+On the part 1 scan page, choose a finding (a code smell such as a `ruff-…` finding works
+well) → **Mark false positive**, give a reason → **Re-scan now**.
 
+Show: the finding is gone from the list and appears under **Suppressed findings** with the
+reason; the others are tagged **existing**, not new, because memory recognises them by
+fingerprint. Developer feedback is how the system learns per repository.
+
+CLI fallback:
 ```powershell
 python scripts/demo.py suppress --repo-id demo-seeded --finding <finding-id> --reason "accepted pattern in this module" --user "<your name>"
+python scripts/demo.py scan --url https://codeguard-maulic.westus.cloudapp.azure.com --repo-id demo-seeded --files <file of that finding>
 ```
 
-Re-scan just that file (quicker than a full scan):
+### 15:00 Part 5: A2A trace (2.5 min)
 
-```powershell
-python scripts/demo.py scan --repo-id demo-seeded --files <file of that finding>
-```
+1. In the UI, the scan's **trace**: one correlation id across scanner (plan + parallel
+   scan branches), validator, report and report validator, with time and tokens per hop.
+2. Grafana → Explore → **Tempo**, TraceQL `{ span.cg.scan_id = "<scan id>" }`: the same
+   scan as one distributed trace across all services, including MCP tool calls and each
+   LLM call. Open the **Service graph** tab: the application map (agents, MCP servers,
+   orchestrator and their call rates and errors).
+3. From a span, jump to its logs (Loki): every log line carries `trace_id` and `scan_id`.
+   Query `{job="codeguardian"} | scan_id="<scan id>"`.
 
-Show: the finding is gone from the list and appears under **5. Suppressed findings**
-(with the reason); the others are tagged **existing**, not new, because memory
-recognises them by fingerprint. Developer feedback is how the system learns per
-repository.
+### 17:30 Part 6: the dashboards (3 min)
 
-### 14:30 Part 5: A2A trace (2 min)
+The five CodeGuardian dashboards, live data from the scans and PRs:
+1. **Platform Health**: availability probes, request rate, errors, container CPU and
+   memory, service level objectives.
+2. **Agent Performance**: tasks and duration per agent and step, retries.
+3. **LLM Usage and Cost**: tokens by agent, cost per scan against the per-scan budget
+   (400,000 tokens ≈ $0.20; a scan that runs out fails closed), LLM latency and errors.
+4. **PR Gate and Quality**: decisions (approve / block / fail closed), time to decision,
+   validator rejection rate, webhook events.
+5. **Errors and Logs**: errors by code (error catalogue), recent ERROR logs, traces.
 
-```powershell
-python scripts/demo.py trace <scan id from part 1>
-```
+Then the two community dashboards for the VM itself: **Node Exporter Full** (1860) and
+**cAdvisor** (14282). Mention the alert rules, SLOs, query pack and error catalogue under
+`monitoring/`, and the Azure budget alert on the resource group.
 
-One correlation id across scanner (plan + parallel scan branches), validator, report,
-report validator, with the time and tokens of each hop. Then on Azure, the PR from
-part 2 across all containers. *Log Analytics query:*
+### 20:30 Part 7: live fault injection (3.5 min)
 
-```kusto
-ContainerAppConsoleLogs_CL
-| where Log_s has '<scan id of the PR, from the report link or the orchestrator log>'
-| summarize lines = count() by ContainerAppName_s
-```
+Drill scenario 1 from the brief: stop the analysis MCP server.
 
-### 16:30 Part 6: cost and metrics (2.5 min)
+1. *VM* (SSH window):
+   ```bash
+   docker compose stop analysis-mcp
+   ```
+2. Start a scan from the UI (seeded repo): it fails or times out with a `TOOL_*` error
+   code. While waiting, show dashboard 1 *Availability probes* turning red and dashboard 5
+   with the errors and logs.
+3. About 2-3 minutes after the stop, the **ServiceDown** alert fires (the `/health` probe
+   fails for 2 minutes): show it in the UI's **Alerts** page (it arrives from
+   Alertmanager) and in Grafana.
+4. Follow `monitoring/runbook.md` → *Service down*: confirm (dashboard 1, the container is
+   stopped), mitigate:
+   ```bash
+   docker compose start analysis-mcp
+   ```
+   then re-run the failed check. Once the probe passes again the alert resolves (a minute
+   or two; shown as resolved on the Alerts page).
+5. Show `evaluation/results/drill/drill-report.md`: the brief's drill scenarios with
+   detection and recovery times (scenario 1 detected in about 2.5 minutes).
 
-Application Insights → Workbooks → **CodeGuardian AI**: scans per day by decision,
-average duration, PR block rate, validator rejection rate, LLM cost per scan and tokens
-by agent. Then the controls:
-- token budget per scan (400,000 tokens ≈ $0.20; a scan that runs out fails closed);
-- measured cost: about $0.03-0.05 per full scan of the seeded repo, about $0.005 per PR;
-- the Azure budget alert on this deployment's resources.
-
-Close the part with `evaluation/results/phase13/evaluation-sheet.md`: every success
-criterion and the 10-PR test set (10/10 correct approve or block).
-
-### 19:00 Close (1 min)
+### 24:00 Close (1 min)
 
 From `docs/design-note.md`: what worked (static evidence first, validation agents,
-deterministic gate), what was hard (run-to-run variance, permissions on a shared
-subscription), and LangGraph vs Microsoft Agent Framework (LangGraph for the control
-flow; MAF track for the PR gate agent and Foundry).
+deterministic gate), what was hard (run-to-run variance, permissions and clean-ups on a
+shared subscription), LangGraph vs Microsoft Agent Framework (LangGraph for the control
+flow; MAF track for the PR gate agent), and what the monitoring revealed.
 
 ## After the demo
 
-1. Scale the agents back to zero (*Cloud Shell*):
-   ```bash
-   for a in repo-mcp analysis-mcp github-mcp scanner-agent validator-agent report-agent \
-            report-validator-agent pr-gate-agent; do
-     az containerapp update -n $a -g Azure --min-replicas 0 -o none; done
-   ```
-2. Close or merge the demo PRs.
-3. `docker compose down` locally.
-4. When the project is finished, remove the Azure resources (*Cloud Shell*):
-   `RG=Azure SUFFIX=maulic bash infra/destroy.sh`, then purge the Key Vault if you will
-   redeploy with the same suffix.
+1. Close or merge the demo PRs.
+2. Stop the VM to save cost (*Cloud Shell*): `az vm deallocate -g Azure -n maulicVM`.
+   Start it again with `az vm start -g Azure -n maulicVM`.
+3. When the project is finished, delete the VM and its disk, IP and NSG, and the AI
+   Search, Foundry and Cosmos DB resources with your suffix.

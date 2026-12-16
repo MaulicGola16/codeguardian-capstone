@@ -122,6 +122,9 @@ class Orchestrator:
             "scan_complete": v.get("scan_complete"),
             "files_reviewed": sum(len(g["files"]) for g in v.get("group_reports", [])),
             "parallel_groups": len(v.get("group_reports", [])),
+            "security_events": [
+                e for g in v.get("group_reports", []) for e in g.get("security_events", [])
+            ],
             "validation": v.get("validation"),
             "report_status": v.get("report_status"),
             "report_defects": [d for d in v.get("report_defects", []) if d["level"] == "error"],

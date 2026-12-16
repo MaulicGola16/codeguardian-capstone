@@ -38,6 +38,7 @@ names never become dimensions (section 7.12).
     cg.webhook.events          event, outcome (accepted, bad_signature, ignored, duplicate)
     cg.feedback.total          type
     cg.errors.total            service, code
+    cg.security.events         type (prompt_injection_suspected)
     cg.agent.tasks             agent, skill, status
 """
 
@@ -248,6 +249,7 @@ def _instruments() -> dict:
         "errors": c("cg.errors.total", description="Errors by taxonomy code"),
         "tasks": c("cg.agent.tasks", description="Agent tasks served"),
         "changes": c("cg.findings.changes", description="Findings new/existing/fixed per scan"),
+        "security": c("cg.security.events", description="Security events (e.g. prompt injection)"),
     }
 
 
@@ -392,10 +394,19 @@ def prime_counters(service: str) -> None:
         m["report"].add(0, {"result": result})
     for kind in ("false_positive", "accepted_risk", "fixed"):
         m["feedback"].add(0, {"type": kind})
+    for kind in SECURITY_EVENTS:
+        m["security"].add(0, {"type": kind})
 
 
 def record_feedback(kind: str) -> None:
     _instruments()["feedback"].add(1, {"type": kind})
+
+
+SECURITY_EVENTS = ("prompt_injection_suspected",)
+
+
+def record_security_event(kind: str) -> None:
+    _instruments()["security"].add(1, {"type": kind if kind in SECURITY_EVENTS else "other"})
 
 
 def record_error(code: str, service: str | None = None) -> None:
@@ -416,6 +427,7 @@ __all__ = [
     "record_rejections",
     "record_report_validation",
     "record_retry",
+    "record_security_event",
     "record_scan",
     "record_step",
     "record_tool",

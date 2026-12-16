@@ -183,6 +183,7 @@ async def scan_files(p: dict, rt: Runtime) -> dict:
             "analysed": partial.analysed,
             "rejected": [r.as_dict() for a in analyses for r in a.rejected],
             "errors": partial.errors,
+            "security_events": partial.security_events,
         },
         "usage": _usage(tb),
     }
@@ -196,6 +197,7 @@ async def scan_diff(p: dict, rt: Runtime) -> dict:
         "findings": dump(result.findings),
         "complete": result.complete,
         "errors": result.errors,
+        "security_events": result.security_events,
         "usage": _usage(tb),
     }
 
