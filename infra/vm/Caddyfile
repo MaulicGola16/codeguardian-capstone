@@ -11,7 +11,12 @@
 		@outsiders not remote_ip {$ALLOWED_IPS}
 		respond @outsiders "Forbidden" 403
 
-		reverse_proxy /grafana* grafana:3000
+		# Caddy strips /grafana, so Grafana itself serves from / and Prometheus can scrape
+		# grafana:3000/metrics as on Compose (GF_SERVER_ROOT_URL still ends in /grafana/).
+		redir /grafana /grafana/ 308
+		handle_path /grafana/* {
+			reverse_proxy grafana:3000
+		}
 		reverse_proxy orchestrator:8000
 	}
 }

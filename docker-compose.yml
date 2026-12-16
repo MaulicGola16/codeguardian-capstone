@@ -7,11 +7,15 @@
 # 127.0.0.1. Agents have no published port: only containers on this network reach them,
 # and every call needs a token signed for that agent by the Orchestrator.
 # Each service gets only the settings it uses (its scoped credentials) from .env.
+# App images: ${CG_IMAGE_REPO:-maulic16}/codeguardian-<service>:${CG_IMAGE_TAG:-latest}
+# on Docker Hub (public). `--build` builds them from source under the same names;
+# `docker compose push` publishes them (the Azure VM pulls them in infra/vm/start.sh).
 name: codeguardian
 
 services:
   repo-mcp:
     restart: unless-stopped
+    image: ${CG_IMAGE_REPO:-maulic16}/codeguardian-repo-mcp:${CG_IMAGE_TAG:-latest}
     build:
       context: .
       dockerfile: mcp_servers/repo_mcp/Dockerfile
@@ -28,6 +32,7 @@ services:
 
   analysis-mcp:
     restart: unless-stopped
+    image: ${CG_IMAGE_REPO:-maulic16}/codeguardian-analysis-mcp:${CG_IMAGE_TAG:-latest}
     build:
       context: .
       dockerfile: mcp_servers/analysis_mcp/Dockerfile
@@ -41,6 +46,7 @@ services:
 
   github-mcp:
     restart: unless-stopped
+    image: ${CG_IMAGE_REPO:-maulic16}/codeguardian-github-mcp:${CG_IMAGE_TAG:-latest}
     build:
       context: .
       dockerfile: mcp_servers/github_mcp/Dockerfile
@@ -58,6 +64,7 @@ services:
   # ---------------------------------------------------------------- A2A agents (Phase 9)
   scanner-agent:
     restart: unless-stopped
+    image: ${CG_IMAGE_REPO:-maulic16}/codeguardian-scanner-agent:${CG_IMAGE_TAG:-latest}
     build:
       context: .
       dockerfile: services/scanner_agent/Dockerfile
@@ -83,6 +90,7 @@ services:
 
   validator-agent:
     restart: unless-stopped
+    image: ${CG_IMAGE_REPO:-maulic16}/codeguardian-validator-agent:${CG_IMAGE_TAG:-latest}
     build:
       context: .
       dockerfile: services/code_validator_agent/Dockerfile
@@ -97,6 +105,7 @@ services:
 
   report-agent:
     restart: unless-stopped
+    image: ${CG_IMAGE_REPO:-maulic16}/codeguardian-report-agent:${CG_IMAGE_TAG:-latest}
     build:
       context: .
       dockerfile: services/report_agent/Dockerfile
@@ -108,6 +117,7 @@ services:
 
   report-validator-agent:
     restart: unless-stopped
+    image: ${CG_IMAGE_REPO:-maulic16}/codeguardian-report-validator-agent:${CG_IMAGE_TAG:-latest}
     build:
       context: .
       dockerfile: services/report_validator_agent/Dockerfile
@@ -125,6 +135,7 @@ services:
 
   pr-gate-agent:
     restart: unless-stopped
+    image: ${CG_IMAGE_REPO:-maulic16}/codeguardian-pr-gate-agent:${CG_IMAGE_TAG:-latest}
     build:
       context: .
       dockerfile: services/pr_gate_agent/Dockerfile
@@ -139,6 +150,7 @@ services:
   # ---------------------------------------------------------------- Orchestrator
   orchestrator:
     restart: unless-stopped
+    image: ${CG_IMAGE_REPO:-maulic16}/codeguardian-orchestrator:${CG_IMAGE_TAG:-latest}
     build:
       context: .
       dockerfile: services/orchestrator/Dockerfile

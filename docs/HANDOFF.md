@@ -169,3 +169,23 @@ citations present. Added `McpSessionCloseFilter` (common/logging.py + test) to d
 SDK's benign "Error in standalone SSE writer" (ClosedResourceError after DELETE /mcp), which
 flooded Grafana's Recent ERROR logs; re-scan: 74 session closes, 0 ERROR lines. Uncommitted.
 Next: the VM deploy step above.
+
+## VM live (2026-12-16 ~14:00 UTC)
+
+`deploy_vm.sh` failed (Standard_B2ms SkuNotAvailable in eastus; it left an unused
+`nsg-codeguard-maulic` in eastus). User created the VM in the portal instead: `maulicVM`,
+westus, Standard_D2alds_v7 (2 vCPU, ~4 GB RAM + 4 GB swap; stack uses ~2 GB), IP
+23.100.40.75, NSG `maulicVM-nsg` (SSH from the user's IP, 80/443 public), DNS
+`codeguard-maulic.westus.cloudapp.azure.com`, cloud-init from infra/vm/cloud-init.yaml.
+`.env` copied, `infra/vm/start.sh` run: 19 containers, Let's Encrypt cert, /ready all ok,
+first scan 52 s / 20 findings. Fix: Grafana /metrics returned 403 to Prometheus because
+of sub-path serving; Caddy now strips /grafana (`handle_path`) and start.sh sets
+GRAFANA_SUB_PATH=false -> 27/27 targets up. Next: GitHub webhook to
+https://codeguard-maulic.westus.cloudapp.azure.com/webhooks/github, import Grafana 1860 +
+14282, 10 scans + 3 PRs, drill (scenario 2 now possible), screenshots.
+Docker Hub (2026-12-16): the 9 app images are public as `maulic16/codeguardian-<service>`
+(tags `latest` and `4f80ed8`; scanned: no .env, keys or secret values inside). Compose has
+`image: ${CG_IMAGE_REPO:-maulic16}/codeguardian-<svc>:${CG_IMAGE_TAG:-latest}`; start.sh
+now pulls (`BUILD=1` builds instead). Publish new code: `docker compose build && docker
+compose push` on the dev PC (Docker Desktop signed in as maulic16), then start.sh on the
+VM. Verified on the VM: 9 containers on Hub images, 27/27 targets, scan 41 s.
