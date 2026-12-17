@@ -163,7 +163,7 @@ User's step list (11 steps) was given in chat; they have done steps 1-5, skipped
 GlobalStandard and Standard quota in eastus are full across the shared subscription).
 RAG index `security-knowledge` rebuilt: 106 chunks. `foundry-llme` was never visible to this
 account. Local `az login` works for reads and listKeys; writes still fail on MFA, so they
-go through Cloud Shell (it opens in **Bash** mode; scripts `docs/cloudshell-create-ai.{sh,ps1}`).
+go through Cloud Shell (it opens in **Bash** mode; script `docs/cloudshell-create-ai.sh`).
 Local stack restarted without overrides: /ready all ok; full scan 72 s, 20 findings, knowledge
 citations present. Added `McpSessionCloseFilter` (common/logging.py + test) to drop the MCP
 SDK's benign "Error in standalone SSE writer" (ClosedResourceError after DELETE /mcp), which
@@ -196,3 +196,16 @@ security; file, kinds, line numbers only), counts `cg.security.events`, stores i
 scan status (`security_events`); dashboard 5 panel, query pack #13, `tests/test_injection.py`.
 Verified locally on the seeded repo (shop/db.py lines 23-25). Not yet on Docker Hub/VM.
 `docs/demo-script.md` rewritten as the 25-minute v1.1 run sheet for the VM.
+
+## Second clean-up (2026-12-17)
+
+Overnight Cosmos DB, AI Search and foundry-maulic were deleted again (nothing in this
+account's activity log; done with wider rights). The user recreated them: `cosmos-maulic`
+(serverless, westus2), `srch-codeguard-maulic` (free), and Foundry **`Foundry-M`** (eastus,
+endpoint https://foundry-m.openai.azure.com/openai/v1) with `gpt-4.1-mini` and
+**`text-embedding-3-large`** (EMBED_DEPLOYMENT). Embeddings now request
+`dimensions=1536` (rag/azure_clients.py), so the large model fits the existing index.
+Index rebuilt (106 chunks). Also: service filter on all five dashboards, read-only Grafana
+user `reviewer` (GRAFANA_VIEWER_PASSWORD in .env; monitoring/grafana/create_viewer.sh, run
+by start.sh), infra/vm/env.sh shared by start.sh and `incident_drill.py --ssh`, demo guides
+docs/monitoring-demo.md and docs/monitoring-walkthrough.md.

@@ -15,7 +15,29 @@
   "to": "now"
  },
  "templating": {
-  "list": []
+  "list": [
+   {
+    "name": "service",
+    "label": "Service",
+    "type": "query",
+    "datasource": {
+     "type": "prometheus",
+     "uid": "prometheus"
+    },
+    "query": {
+     "query": "label_values(up{job=\"codeguardian\"}, service)",
+     "refId": "v"
+    },
+    "refresh": 2,
+    "includeAll": true,
+    "allValue": ".*",
+    "multi": true,
+    "current": {
+     "text": "All",
+     "value": "$__all"
+    }
+   }
+  ]
  },
  "links": [
   {
@@ -64,7 +86,7 @@
       "type": "prometheus",
       "uid": "prometheus"
      },
-     "expr": "sum(increase(cg_scans_total{mode=\"pr\"}[$__range]))",
+     "expr": "sum(increase(cg_scans_total{mode=\"pr\", service=~\"$service\"}[$__range]))",
      "legendFormat": "",
      "refId": "A",
      "instant": true,
@@ -121,7 +143,7 @@
       "type": "prometheus",
       "uid": "prometheus"
      },
-     "expr": "sum(increase(cg_pr_decisions_total{decision=\"block\"}[$__range])) / clamp_min(sum(increase(cg_pr_decisions_total{decision=~\"approve|warn|block\"}[$__range])), 1)",
+     "expr": "sum(increase(cg_pr_decisions_total{decision=\"block\", service=~\"$service\"}[$__range])) / clamp_min(sum(increase(cg_pr_decisions_total{decision=~\"approve|warn|block\", service=~\"$service\"}[$__range])), 1)",
      "legendFormat": "",
      "refId": "A",
      "instant": true,
@@ -178,7 +200,7 @@
       "type": "prometheus",
       "uid": "prometheus"
      },
-     "expr": "sum(increase(cg_pr_decisions_total{decision=\"override\"}[$__range]))",
+     "expr": "sum(increase(cg_pr_decisions_total{decision=\"override\", service=~\"$service\"}[$__range]))",
      "legendFormat": "",
      "refId": "A",
      "instant": true,
@@ -239,7 +261,7 @@
       "type": "prometheus",
       "uid": "prometheus"
      },
-     "expr": "histogram_quantile(0.95, sum by (le) (increase(cg_pr_time_to_decision_ms_bucket[$__range])))",
+     "expr": "histogram_quantile(0.95, sum by (le) (increase(cg_pr_time_to_decision_ms_bucket{service=~\"$service\"}[$__range])))",
      "legendFormat": "",
      "refId": "A",
      "instant": true,
@@ -317,7 +339,7 @@
       "type": "prometheus",
       "uid": "prometheus"
      },
-     "expr": "sum by (decision) (increase(cg_pr_decisions_total[$__range]))",
+     "expr": "sum by (decision) (increase(cg_pr_decisions_total{service=~\"$service\"}[$__range]))",
      "legendFormat": "{{decision}}",
      "refId": "A",
      "instant": true,
@@ -365,7 +387,7 @@
       "type": "prometheus",
       "uid": "prometheus"
      },
-     "expr": "sum by (decision) (increase(cg_pr_decisions_total[1h]))",
+     "expr": "sum by (decision) (increase(cg_pr_decisions_total{service=~\"$service\"}[1h]))",
      "legendFormat": "{{decision}}",
      "refId": "A"
     }
@@ -416,7 +438,7 @@
       "type": "prometheus",
       "uid": "prometheus"
      },
-     "expr": "histogram_quantile(0.5, sum by (le) (rate(cg_pr_time_to_decision_ms_bucket[1h])))",
+     "expr": "histogram_quantile(0.5, sum by (le) (rate(cg_pr_time_to_decision_ms_bucket{service=~\"$service\"}[1h])))",
      "legendFormat": "p50",
      "refId": "A"
     },
@@ -425,7 +447,7 @@
       "type": "prometheus",
       "uid": "prometheus"
      },
-     "expr": "histogram_quantile(0.95, sum by (le) (rate(cg_pr_time_to_decision_ms_bucket[1h])))",
+     "expr": "histogram_quantile(0.95, sum by (le) (rate(cg_pr_time_to_decision_ms_bucket{service=~\"$service\"}[1h])))",
      "legendFormat": "p95",
      "refId": "B"
     }
@@ -477,7 +499,7 @@
       "type": "prometheus",
       "uid": "prometheus"
      },
-     "expr": "sum by (outcome) (increase(cg_webhook_events_total[15m]))",
+     "expr": "sum by (outcome) (increase(cg_webhook_events_total{service=~\"$service\"}[15m]))",
      "legendFormat": "{{outcome}}",
      "refId": "A"
     }
@@ -541,7 +563,7 @@
       "type": "prometheus",
       "uid": "prometheus"
      },
-     "expr": "sum by (severity) (increase(cg_findings_total[$__range]))",
+     "expr": "sum by (severity) (increase(cg_findings_total{service=~\"$service\"}[$__range]))",
      "legendFormat": "{{severity}}",
      "refId": "A",
      "instant": true,
@@ -589,7 +611,7 @@
       "type": "prometheus",
       "uid": "prometheus"
      },
-     "expr": "sum by (category) (increase(cg_findings_total[$__range]))",
+     "expr": "sum by (category) (increase(cg_findings_total{service=~\"$service\"}[$__range]))",
      "legendFormat": "{{category}}",
      "refId": "A",
      "instant": true,
@@ -637,7 +659,7 @@
       "type": "prometheus",
       "uid": "prometheus"
      },
-     "expr": "sum by (change) (increase(cg_findings_changes_total[$__range]))",
+     "expr": "sum by (change) (increase(cg_findings_changes_total{service=~\"$service\"}[$__range]))",
      "legendFormat": "{{change}}",
      "refId": "A",
      "instant": true,
@@ -685,7 +707,7 @@
       "type": "prometheus",
       "uid": "prometheus"
      },
-     "expr": "sum(increase(cg_feedback_total{type=\"false_positive\"}[$__range])) / clamp_min(sum(increase(cg_findings_total[$__range])), 1)",
+     "expr": "sum(increase(cg_feedback_total{type=\"false_positive\", service=~\"$service\"}[$__range])) / clamp_min(sum(increase(cg_findings_total{service=~\"$service\"}[$__range])), 1)",
      "legendFormat": "",
      "refId": "A",
      "instant": true,
@@ -742,7 +764,7 @@
       "type": "prometheus",
       "uid": "prometheus"
      },
-     "expr": "sum by (type) (increase(cg_feedback_total[1h]))",
+     "expr": "sum by (type) (increase(cg_feedback_total{service=~\"$service\"}[1h]))",
      "legendFormat": "{{type}}",
      "refId": "A"
     }

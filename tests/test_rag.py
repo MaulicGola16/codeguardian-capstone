@@ -160,11 +160,12 @@ def test_openai_base_url(endpoint):
 
 
 def test_embedder_batches_and_keeps_order():
-    calls = []
+    calls, dims = [], []
 
     class FakeEmbeddings:
-        def create(self, model, input):
+        def create(self, model, input, dimensions=None):
             calls.append((model, list(input)))
+            dims.append(dimensions)
             data = [
                 SimpleNamespace(index=i, embedding=[float(len(t))]) for i, t in enumerate(input)
             ]
@@ -175,6 +176,7 @@ def test_embedder_batches_and_keeps_order():
     assert embedder.embed(["a", "bb", "ccc"]) == [[1.0], [2.0], [3.0]]
     assert [len(batch) for _, batch in calls] == [2, 1]
     assert all(model == "emb" for model, _ in calls)
+    assert dims == [1536, 1536]  # fixed size, so text-embedding-3-large fits the index too
 
 
 # ------------------------------------------------------------------ ingest

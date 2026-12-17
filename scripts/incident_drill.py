@@ -1,9 +1,12 @@
 """Incident drill (project document v1.1, section 7.11): inject a fault, watch the alert.
 
     python scripts/incident_drill.py --scenario all          # or 1 2 3 4
-    python scripts/incident_drill.py --scenario 3 --orchestrator https://<vm-dns>
+    python scripts/incident_drill.py --scenario all --ssh azureuser@<vm-dns> --orchestrator https://<vm-dns>
 
-Run on the machine where the stack runs (Docker Compose with the monitoring file). Each
+Without --ssh, run it on the machine where the stack runs (Docker Compose with the
+monitoring file). With --ssh, the docker compose commands run on the Azure VM with the
+same settings as infra/vm/start.sh (infra/vm/env.sh), and Prometheus is reached through
+an SSH tunnel the script opens itself (VM port 9090 -> local 19090). Each
 scenario: (1) inject the fault, (2) drive traffic, (3) wait until Prometheus reports the
 expected alert as firing and time it, (4) recover, (5) confirm the alert resolves.
 Results go to evaluation/results/drill/drill-report.md. Scenarios 1, 2 and 4 run real
@@ -25,6 +28,7 @@ import hashlib
 import hmac
 import json
 import os
+import shlex
 import shutil
 import subprocess  # nosec B404 - runs docker compose with fixed arguments
 import sys
@@ -53,7 +57,44 @@ def now() -> str:
     return datetime.now(UTC).strftime("%H:%M:%S")
 
 
+SSH_HOST: str | None = None  # set by --ssh: run compose on the VM
+VM_DIR = "codeguardian-capstone"
+TUNNEL_PORT = 19090
+
+
+def ssh_base() -> list[str]:
+    return [
+        shutil.which("ssh") or "ssh",
+        "-o",
+        "BatchMode=yes",
+        "-o",
+        "StrictHostKeyChecking=accept-new",  # first contact by DNS name
+        str(SSH_HOST),
+    ]
+
+
 def compose(*args: str, env: dict | None = None) -> None:
+    """Run docker compose; `up` never builds and waits until the services are healthy
+    (a service started too early fails its dependants' depends_on check)."""
+    if args and args[0] == "up":
+        args = ("up", "--no-build", "--wait", *args[1:])
+    try:
+        _compose(*args, env=env)
+    except subprocess.CalledProcessError as exc:
+        err = (exc.stderr or b"").decode(errors="replace").strip().splitlines()[-5:]
+        print("    docker compose failed: " + " | ".join(err))
+        raise
+
+
+def _compose(*args: str, env: dict | None = None) -> None:
+    if SSH_HOST:
+        overrides = " ".join(f"{k}={shlex.quote(v)}" for k, v in (env or {}).items())
+        remote = (
+            f"cd {VM_DIR} && . infra/vm/env.sh && "
+            f"env {overrides} $DC {' '.join(shlex.quote(a) for a in args)}"
+        )
+        subprocess.run(ssh_base() + [remote], check=True, capture_output=True)  # noqa: S603  # nosec B603
+        return
     exe = shutil.which("docker") or "docker"
     subprocess.run(  # noqa: S603  # nosec B603 - fixed docker compose arguments
         [exe, "compose", *COMPOSE, *args],
@@ -61,6 +102,22 @@ def compose(*args: str, env: dict | None = None) -> None:
         capture_output=True,
         env={**os.environ, **(env or {})},
     )
+
+
+def open_tunnel() -> subprocess.Popen:
+    """Forward the VM's Prometheus (127.0.0.1:9090 there) to localhost:TUNNEL_PORT."""
+    proc = subprocess.Popen(  # noqa: S603  # nosec B603 - fixed ssh arguments
+        ssh_base()[:-1] + ["-N", "-L", f"{TUNNEL_PORT}:127.0.0.1:9090", str(SSH_HOST)]
+    )
+    for _ in range(30):
+        try:
+            if httpx.get(f"http://127.0.0.1:{TUNNEL_PORT}/-/ready", timeout=2).status_code == 200:
+                return proc
+        except httpx.HTTPError:
+            pass
+        time.sleep(1)
+    proc.terminate()
+    raise SystemExit("could not reach Prometheus through the SSH tunnel")
 
 
 class Drill:
@@ -156,7 +213,7 @@ class Drill:
         sid = self.scan()
         st = self.wait_scan(sid) if sid else {}
         detect = self.wait_alert("ServiceDown", t0)
-        compose("start", "analysis-mcp")
+        compose("up", "-d", "analysis-mcp")
         print("    recovered: analysis-mcp started")
         resolved = self.wait_resolved("ServiceDown")
         self.record(
@@ -276,8 +333,9 @@ class Drill:
         lines = [
             "# Incident drill report",
             "",
-            f"Run {datetime.now(UTC).strftime('%Y-%m-%d %H:%M')} UTC against `{self.api.base_url}`. "
-            "Detection time: from injecting the fault to Prometheus reporting the alert as firing "
+            f"Run {datetime.now(UTC).strftime('%Y-%m-%d %H:%M')} UTC against `{self.api.base_url}`"
+            + (" (the Azure VM, faults injected over SSH). " if SSH_HOST else ". ")
+            + "Detection time: from injecting the fault to Prometheus reporting the alert as firing "
             "(rule evaluation every 15 s plus each rule's `for` window). Target: 5 minutes or less (SLO, 7.8).",
             "",
             "| # | Fault | Alert | Injected (UTC) | Detected after | Resolved after | Recovery |",
@@ -309,7 +367,14 @@ def main() -> int:
     p.add_argument("--scenario", nargs="+", default=["all"])
     p.add_argument("--orchestrator", default="http://127.0.0.1:8000")
     p.add_argument("--prometheus", default="http://127.0.0.1:9090")
+    p.add_argument("--ssh", help="user@host of the VM: inject faults there over SSH")
     a = p.parse_args()
+    global SSH_HOST
+    tunnel = None
+    if a.ssh:
+        SSH_HOST = a.ssh
+        tunnel = open_tunnel()
+        a.prometheus = f"http://127.0.0.1:{TUNNEL_PORT}"
     d = Drill(a.orchestrator, a.prometheus)
     chosen = {"1", "2", "3", "4"} if "all" in a.scenario else set(a.scenario)
     for n, fn in (
@@ -319,8 +384,13 @@ def main() -> int:
         ("4", d.s4_scan_timeout),
     ):
         if n in chosen:
-            fn()
+            try:
+                fn()
+            except Exception as exc:  # noqa: BLE001 - report the others anyway
+                print(f"    scenario {n} aborted: {type(exc).__name__}: {str(exc)[:200]}")
     print(f"report: {d.report()}")
+    if tunnel:
+        tunnel.terminate()
     return 0
 
 

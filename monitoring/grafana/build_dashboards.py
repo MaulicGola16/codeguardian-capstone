@@ -4,8 +4,9 @@
 
 Writes monitoring/grafana/dashboards/codeguardian/*.json, which Grafana provisions at
 start-up. Each dashboard puts the "is it healthy?" numbers at the top, uses the same
-green/amber/red thresholds, and has a time range (and, where it applies, a service)
-filter. Metric names: common/telemetry.py; HTTP metrics come from the OpenTelemetry
+green/amber/red thresholds, and has a time range and a service filter (section 7.6): every
+cg_* metric selector and every CodeGuardian log stream gets service=~"$service" when the
+board is written (scope_to_service); "All" matches everything. Metric names: common/telemetry.py; HTTP metrics come from the OpenTelemetry
 ASGI instrumentation; container metrics from cAdvisor; VM metrics from node-exporter.
 """
 
@@ -13,6 +14,7 @@ ASGI instrumentation; container metrics from cAdvisor; VM metrics from node-expo
 from __future__ import annotations
 
 import json
+import re
 from pathlib import Path
 
 OUT = Path(__file__).parent / "dashboards" / "codeguardian"
@@ -231,6 +233,8 @@ class Board:
             self.panels[-1]["transformations"] = transformations
 
     def json(self):
+        if any(v["name"] == "service" for v in self.variables):
+            scope_to_service(self.panels)
         return {
             "uid": self.uid,
             "title": self.title,
@@ -257,6 +261,50 @@ class Board:
         }
 
 
+_CG_METRIC = re.compile(r"\b(cg_[a-z0-9_]+)(\{([^}]*)\})?")
+_CG_STREAM = re.compile(r'\{job="codeguardian"([^}]*)\}')
+SERVICE_MATCHER = 'service=~"$service"'
+
+
+def _scope_promql(expr: str) -> str:
+    def add(m):
+        name, labels = m.group(1), m.group(3)
+        if labels is None:
+            return f"{name}{{{SERVICE_MATCHER}}}"
+        if "service" in labels:
+            return m.group(0)
+        return (
+            f"{name}{{{labels}, {SERVICE_MATCHER}}}"
+            if labels.strip()
+            else f"{name}{{{SERVICE_MATCHER}}}"
+        )
+
+    return _CG_METRIC.sub(add, expr)
+
+
+def _scope_logql(expr: str) -> str:
+    def add(m):
+        rest = m.group(1)
+        return (
+            m.group(0) if "service" in rest else f'{{job="codeguardian"{rest}, {SERVICE_MATCHER}}}'
+        )
+
+    return _CG_STREAM.sub(add, expr)
+
+
+def scope_to_service(panels: list[dict]) -> None:
+    """Apply the dashboard's service filter to CodeGuardian metrics and logs."""
+    for panel in panels:
+        for t in panel.get("targets", []):
+            if "expr" not in t:
+                continue
+            uid = t.get("datasource", {}).get("uid")
+            if uid == "prometheus":
+                t["expr"] = _scope_promql(t["expr"])
+            elif uid == "loki":
+                t["expr"] = _scope_logql(t["expr"])
+
+
 SERVICE_VAR = {
     "name": "service",
     "label": "Service",
@@ -265,6 +313,7 @@ SERVICE_VAR = {
     "query": {"query": 'label_values(up{job="codeguardian"}, service)', "refId": "v"},
     "refresh": 2,
     "includeAll": True,
+    "allValue": ".*",
     "multi": True,
     "current": {"text": "All", "value": "$__all"},
 }
@@ -451,6 +500,7 @@ def agents() -> Board:
         "cg-agents",
         "2. Agent Performance",
         "For engineers and trainers: how fast and how reliably do the agents work?",
+        [SERVICE_VAR],
     )
     b.row("Is it healthy?")
     b.stat("Scans (range)", "sum(increase(cg_scans_total[$__range]))", decimals=0)
@@ -558,6 +608,7 @@ def llm() -> Board:
         "cg-llm",
         "3. LLM Usage and Cost",
         "For the tech lead and finance: tokens, cost, model latency and errors.",
+        [SERVICE_VAR],
     )
     b.row("Is it healthy?")
     b.stat(
@@ -674,6 +725,7 @@ def gate() -> Board:
         "cg-gate",
         "4. PR Gate and Quality",
         "For tech leads and managers: decisions, time to decision and code quality trends.",
+        [SERVICE_VAR],
     )
     b.row("Is it healthy?")
     b.stat("PRs scanned (range)", 'sum(increase(cg_scans_total{mode="pr"}[$__range]))', decimals=0)
@@ -787,7 +839,7 @@ def errors() -> Board:
         "cg-errors",
         "5. Errors and Logs",
         "For everyone debugging: what failed, why, where; search one scan by its id.",
-        [scan_var],
+        [SERVICE_VAR, scan_var],
     )
     b.row("Is it healthy?")
     b.stat(

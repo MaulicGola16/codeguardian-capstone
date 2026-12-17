@@ -17,6 +17,27 @@
  "templating": {
   "list": [
    {
+    "name": "service",
+    "label": "Service",
+    "type": "query",
+    "datasource": {
+     "type": "prometheus",
+     "uid": "prometheus"
+    },
+    "query": {
+     "query": "label_values(up{job=\"codeguardian\"}, service)",
+     "refId": "v"
+    },
+    "refresh": 2,
+    "includeAll": true,
+    "allValue": ".*",
+    "multi": true,
+    "current": {
+     "text": "All",
+     "value": "$__all"
+    }
+   },
+   {
     "name": "scan_id",
     "label": "scan id",
     "type": "textbox",
@@ -75,7 +96,7 @@
       "type": "prometheus",
       "uid": "prometheus"
      },
-     "expr": "sum(increase(cg_errors_total[$__range]))",
+     "expr": "sum(increase(cg_errors_total{service=~\"$service\"}[$__range]))",
      "legendFormat": "",
      "refId": "A",
      "instant": true,
@@ -140,7 +161,7 @@
       "type": "prometheus",
       "uid": "prometheus"
      },
-     "expr": "sum(increase(cg_scans_total{status=~\"failed|timeout\"}[$__range]))",
+     "expr": "sum(increase(cg_scans_total{status=~\"failed|timeout\", service=~\"$service\"}[$__range]))",
      "legendFormat": "",
      "refId": "A",
      "instant": true,
@@ -205,7 +226,7 @@
       "type": "prometheus",
       "uid": "prometheus"
      },
-     "expr": "sum(increase(cg_pr_decisions_total{decision=\"fail_closed\"}[$__range]))",
+     "expr": "sum(increase(cg_pr_decisions_total{decision=\"fail_closed\", service=~\"$service\"}[$__range]))",
      "legendFormat": "",
      "refId": "A",
      "instant": true,
@@ -270,7 +291,7 @@
       "type": "prometheus",
       "uid": "prometheus"
      },
-     "expr": "sum(increase(cg_webhook_events_total{outcome=\"bad_signature\"}[$__range]))",
+     "expr": "sum(increase(cg_webhook_events_total{outcome=\"bad_signature\", service=~\"$service\"}[$__range]))",
      "legendFormat": "",
      "refId": "A",
      "instant": true,
@@ -348,7 +369,7 @@
       "type": "prometheus",
       "uid": "prometheus"
      },
-     "expr": "sum by (code, service) (increase(cg_errors_total[$__range]))",
+     "expr": "sum by (code, service) (increase(cg_errors_total{service=~\"$service\"}[$__range]))",
      "legendFormat": "{{code}} \u00b7 {{service}}",
      "refId": "A",
      "instant": true,
@@ -408,7 +429,7 @@
       "type": "prometheus",
       "uid": "prometheus"
      },
-     "expr": "sum by (code) (increase(cg_errors_total[15m]))",
+     "expr": "sum by (code) (increase(cg_errors_total{service=~\"$service\"}[15m]))",
      "legendFormat": "{{code}}",
      "refId": "A"
     }
@@ -508,7 +529,7 @@
       "type": "loki",
       "uid": "loki"
      },
-     "expr": "{job=\"codeguardian\"} | scan_id=\"$scan_id\"",
+     "expr": "{job=\"codeguardian\", service=~\"$service\"} | scan_id=\"$scan_id\"",
      "refId": "A",
      "queryType": "range",
      "legendFormat": ""
@@ -599,7 +620,7 @@
       "type": "loki",
       "uid": "loki"
      },
-     "expr": "{job=\"codeguardian\", level=\"ERROR\"}",
+     "expr": "{job=\"codeguardian\", level=\"ERROR\", service=~\"$service\"}",
      "refId": "A",
      "queryType": "range",
      "legendFormat": ""
@@ -638,7 +659,7 @@
       "type": "loki",
       "uid": "loki"
      },
-     "expr": "sum by (error_code, service) (count_over_time({job=\"codeguardian\", error_code!=\"\"} [$__range]))",
+     "expr": "sum by (error_code, service) (count_over_time({job=\"codeguardian\", error_code!=\"\", service=~\"$service\"} [$__range]))",
      "refId": "A",
      "queryType": "instant",
      "legendFormat": ""
@@ -713,7 +734,7 @@
       "type": "loki",
       "uid": "loki"
      },
-     "expr": "{job=\"codeguardian\"} |= \"security event\"",
+     "expr": "{job=\"codeguardian\", service=~\"$service\"} |= \"security event\"",
      "refId": "A",
      "queryType": "range",
      "legendFormat": ""

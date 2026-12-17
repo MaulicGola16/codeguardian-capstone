@@ -14,7 +14,9 @@ from typing import Protocol
 from common.config import Settings, get_settings
 from rag.documents import batched
 
-EMBED_DIMENSIONS = 1536  # text-embedding-3-small
+# Index vector size. Requested explicitly, so text-embedding-3-large (3072 by default)
+# also fits the index; for text-embedding-3-small 1536 is its native size.
+EMBED_DIMENSIONS = 1536
 COGNITIVE_SCOPE = "https://cognitiveservices.azure.com/.default"
 
 
@@ -68,7 +70,9 @@ class AzureOpenAIEmbedder:
     def embed(self, texts: Sequence[str]) -> list[list[float]]:
         vectors: list[list[float]] = []
         for batch in batched(list(texts), self._batch_size):
-            response = self._client.embeddings.create(model=self._deployment, input=batch)
+            response = self._client.embeddings.create(
+                model=self._deployment, input=batch, dimensions=EMBED_DIMENSIONS
+            )
             vectors.extend(item.embedding for item in sorted(response.data, key=lambda d: d.index))
         return vectors
 

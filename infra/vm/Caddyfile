@@ -1,5 +1,5 @@
 # HTTPS in front of the stack on the VM (certificate from Let's Encrypt, automatic).
-# Public: only the GitHub webhook and /health. Everything else (UI, API, Grafana) only
+# Public: only the GitHub webhook and /health. Everything else (UI, API, Grafana, Kibana) only
 # from ALLOWED_IPS (your IP). Prometheus and Alertmanager stay on 127.0.0.1 (use an SSH
 # tunnel). Order matters: a route runs top to bottom and the first proxy answers.
 {$CADDY_DOMAIN} {
@@ -16,6 +16,11 @@
 		redir /grafana /grafana/ 308
 		handle_path /grafana/* {
 			reverse_proxy grafana:3000
+		}
+		# Kibana (ELK) serves under /kibana itself (SERVER_BASEPATH, rewriteBasePath).
+		redir /kibana /kibana/ 308
+		handle /kibana/* {
+			reverse_proxy kibana:5601
 		}
 		reverse_proxy orchestrator:8000
 	}

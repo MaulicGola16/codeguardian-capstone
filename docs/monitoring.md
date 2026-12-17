@@ -90,7 +90,7 @@ only your IP; the webhook and `/health` are public. Prometheus and Alertmanager:
 `ssh -L 9090:localhost:9090 -L 9093:localhost:9093 azureuser@<vm dns name>`.
 
 **Update** after pushing new code: `ssh azureuser@<vm> "cd codeguardian-capstone && bash infra/vm/start.sh"`.
-**Stop paying for compute** when idle: Cloud Shell `az vm deallocate -g Azure -n vm-codeguard-maulic`;
+**Stop paying for compute** when idle: Cloud Shell `az vm deallocate -g Azure -n maulicVM` (the VM was created in the portal as `maulicVM`; `deploy_vm.sh` would name it `vm-codeguard-maulic`);
 start again with `az vm start ...`: Docker and every container come back on their own.
 
 ## Incident drill

@@ -15,7 +15,29 @@
   "to": "now"
  },
  "templating": {
-  "list": []
+  "list": [
+   {
+    "name": "service",
+    "label": "Service",
+    "type": "query",
+    "datasource": {
+     "type": "prometheus",
+     "uid": "prometheus"
+    },
+    "query": {
+     "query": "label_values(up{job=\"codeguardian\"}, service)",
+     "refId": "v"
+    },
+    "refresh": 2,
+    "includeAll": true,
+    "allValue": ".*",
+    "multi": true,
+    "current": {
+     "text": "All",
+     "value": "$__all"
+    }
+   }
+  ]
  },
  "links": [
   {
@@ -64,7 +86,7 @@
       "type": "prometheus",
       "uid": "prometheus"
      },
-     "expr": "sum(increase(cg_scans_total[$__range]))",
+     "expr": "sum(increase(cg_scans_total{service=~\"$service\"}[$__range]))",
      "legendFormat": "",
      "refId": "A",
      "instant": true,
@@ -121,7 +143,7 @@
       "type": "prometheus",
       "uid": "prometheus"
      },
-     "expr": "sum(increase(cg_scans_total{status=\"ok\"}[$__range])) / clamp_min(sum(increase(cg_scans_total[$__range])), 1)",
+     "expr": "sum(increase(cg_scans_total{status=\"ok\", service=~\"$service\"}[$__range])) / clamp_min(sum(increase(cg_scans_total{service=~\"$service\"}[$__range])), 1)",
      "legendFormat": "",
      "refId": "A",
      "instant": true,
@@ -186,7 +208,7 @@
       "type": "prometheus",
       "uid": "prometheus"
      },
-     "expr": "histogram_quantile(0.95, sum by (le) (increase(cg_scan_duration_ms_bucket[$__range])))",
+     "expr": "histogram_quantile(0.95, sum by (le) (increase(cg_scan_duration_ms_bucket{service=~\"$service\"}[$__range])))",
      "legendFormat": "",
      "refId": "A",
      "instant": true,
@@ -251,7 +273,7 @@
       "type": "prometheus",
       "uid": "prometheus"
      },
-     "expr": "sum(increase(cg_validator_rejected_total[$__range])) / clamp_min(sum(increase(cg_validator_rejected_total[$__range])) + sum(increase(cg_findings_total[$__range])), 1)",
+     "expr": "sum(increase(cg_validator_rejected_total{service=~\"$service\"}[$__range])) / clamp_min(sum(increase(cg_validator_rejected_total{service=~\"$service\"}[$__range])) + sum(increase(cg_findings_total{service=~\"$service\"}[$__range])), 1)",
      "legendFormat": "",
      "refId": "A",
      "instant": true,
@@ -321,7 +343,7 @@
       "type": "prometheus",
       "uid": "prometheus"
      },
-     "expr": "sum by (mode, status) (increase(cg_scans_total[1h]))",
+     "expr": "sum by (mode, status) (increase(cg_scans_total{service=~\"$service\"}[1h]))",
      "legendFormat": "{{mode}} \u00b7 {{status}}",
      "refId": "A"
     }
@@ -372,7 +394,7 @@
       "type": "prometheus",
       "uid": "prometheus"
      },
-     "expr": "histogram_quantile(0.5, sum by (le) (rate(cg_scan_duration_ms_bucket[30m])))",
+     "expr": "histogram_quantile(0.5, sum by (le) (rate(cg_scan_duration_ms_bucket{service=~\"$service\"}[30m])))",
      "legendFormat": "p50",
      "refId": "A"
     },
@@ -381,7 +403,7 @@
       "type": "prometheus",
       "uid": "prometheus"
      },
-     "expr": "histogram_quantile(0.95, sum by (le) (rate(cg_scan_duration_ms_bucket[30m])))",
+     "expr": "histogram_quantile(0.95, sum by (le) (rate(cg_scan_duration_ms_bucket{service=~\"$service\"}[30m])))",
      "legendFormat": "p95",
      "refId": "B"
     }
@@ -446,7 +468,7 @@
       "type": "prometheus",
       "uid": "prometheus"
      },
-     "expr": "histogram_quantile(0.95, sum by (le, agent, step) (increase(cg_step_duration_ms_bucket[$__range])))",
+     "expr": "histogram_quantile(0.95, sum by (le, agent, step) (increase(cg_step_duration_ms_bucket{service=~\"$service\"}[$__range])))",
      "legendFormat": "{{agent}} \u00b7 {{step}}",
      "refId": "A",
      "instant": true,
@@ -511,7 +533,7 @@
       "type": "prometheus",
       "uid": "prometheus"
      },
-     "expr": "sum by (agent, status) (rate(cg_agent_tasks_total[5m]))",
+     "expr": "sum by (agent, status) (rate(cg_agent_tasks_total{service=~\"$service\"}[5m]))",
      "legendFormat": "{{agent}} \u00b7 {{status}}",
      "refId": "A"
     }
@@ -563,7 +585,7 @@
       "type": "prometheus",
       "uid": "prometheus"
      },
-     "expr": "sum by (tool) (increase(cg_tool_calls_total{status=\"ok\"}[$__range])) / clamp_min(sum by (tool) (increase(cg_tool_calls_total[$__range])), 1)",
+     "expr": "sum by (tool) (increase(cg_tool_calls_total{status=\"ok\", service=~\"$service\"}[$__range])) / clamp_min(sum by (tool) (increase(cg_tool_calls_total{service=~\"$service\"}[$__range])), 1)",
      "legendFormat": "{{tool}}",
      "refId": "A",
      "instant": true,
@@ -628,7 +650,7 @@
       "type": "prometheus",
       "uid": "prometheus"
      },
-     "expr": "histogram_quantile(0.95, sum by (le, tool) (increase(cg_tool_duration_ms_bucket[$__range])))",
+     "expr": "histogram_quantile(0.95, sum by (le, tool) (increase(cg_tool_duration_ms_bucket{service=~\"$service\"}[$__range])))",
      "legendFormat": "{{tool}}",
      "refId": "A",
      "instant": true,
@@ -698,7 +720,7 @@
       "type": "prometheus",
       "uid": "prometheus"
      },
-     "expr": "sum by (component, error_code) (increase(cg_retries_total[15m]))",
+     "expr": "sum by (component, error_code) (increase(cg_retries_total{service=~\"$service\"}[15m]))",
      "legendFormat": "{{component}} \u00b7 {{error_code}}",
      "refId": "A"
     }
@@ -749,7 +771,7 @@
       "type": "prometheus",
       "uid": "prometheus"
      },
-     "expr": "sum(increase(cg_scans_total{status=\"timeout\"}[15m]))",
+     "expr": "sum(increase(cg_scans_total{status=\"timeout\", service=~\"$service\"}[15m]))",
      "legendFormat": "timed out",
      "refId": "A"
     }
@@ -800,7 +822,7 @@
       "type": "prometheus",
       "uid": "prometheus"
      },
-     "expr": "sum by (result) (increase(cg_report_validation_total[15m]))",
+     "expr": "sum by (result) (increase(cg_report_validation_total{service=~\"$service\"}[15m]))",
      "legendFormat": "{{result}}",
      "refId": "A"
     }
@@ -851,7 +873,7 @@
       "type": "prometheus",
       "uid": "prometheus"
      },
-     "expr": "sum by (server, status) (rate(cg_mcp_calls_total[5m]))",
+     "expr": "sum by (server, status) (rate(cg_mcp_calls_total{service=~\"$service\"}[5m]))",
      "legendFormat": "{{server}} \u00b7 {{status}}",
      "refId": "A"
     }

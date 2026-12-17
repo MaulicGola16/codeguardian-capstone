@@ -1,0 +1,20 @@
+# Filebeat: the log agent. Docker autodiscover finds every container of the codeguardian
+# compose project (application and monitoring; names codeguardian-<service>-1) except the
+# ELK containers themselves, and ships its log lines to Logstash.
+filebeat.autodiscover:
+  providers:
+    - type: docker
+      templates:
+        - condition:
+            and:
+              - regexp:
+                  docker.container.name: "^codeguardian-"
+              - not:
+                  regexp:
+                    docker.container.name: "^codeguardian-(elasticsearch|logstash|kibana|filebeat|elk-setup)-"
+          config:
+            - type: container
+              paths: ["/var/lib/docker/containers/${data.docker.container.id}/*.log"]
+output.logstash:
+  hosts: ["logstash:5044"]
+logging.level: warning

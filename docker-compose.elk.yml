@@ -1,0 +1,108 @@
+# ELK stack (trainer's instruction, v1.1 monitoring): every container's logs are collected
+# by an agent (Filebeat), parsed by Logstash, stored in Elasticsearch and explored in
+# Kibana. All in containers, next to the application and the Prometheus/Grafana stack:
+#
+#   docker compose -f docker-compose.yml -f docker-compose.monitoring.yml -f docker-compose.elk.yml up -d
+#
+#   Filebeat       agent: reads the codeguardian containers' log files (Docker autodiscover)
+#   Logstash       parses each JSON log line (service, level, scan_id, trace_id, error_code)
+#   Elasticsearch  stores them in daily indices codeguardian-logs-*, deleted after 30 days
+#   Kibana         Discover, saved searches and the "CodeGuardian logs" dashboard; each
+#                  trace_id links to its trace in Grafana (Tempo)
+#   elk-setup      one-shot: index template, retention policy, Kibana data view and dashboard
+#
+# Single node, security off: nothing is published except on 127.0.0.1; on the VM Kibana is
+# reached through Caddy at /kibana, open only to MY_IP (like Grafana). Heaps are kept small
+# for the 4 GB VM.
+x-json-logs: &json-logs
+  # Filebeat reads Docker's json-file logs; set explicitly (Docker Desktop defaults to the
+  # "local" driver) and rotated, so logs never fill the disk.
+  driver: json-file
+  options: {max-size: "10m", max-file: "3"}
+
+services:
+  # the application services: same definitions as docker-compose.yml, logs as json-file
+  repo-mcp: {logging: *json-logs}
+  analysis-mcp: {logging: *json-logs}
+  github-mcp: {logging: *json-logs}
+  scanner-agent: {logging: *json-logs}
+  validator-agent: {logging: *json-logs}
+  report-agent: {logging: *json-logs}
+  report-validator-agent: {logging: *json-logs}
+  pr-gate-agent: {logging: *json-logs}
+  orchestrator: {logging: *json-logs}
+
+  elasticsearch:
+    image: docker.elastic.co/elasticsearch/elasticsearch:8.15.3
+    restart: unless-stopped
+    environment:
+      discovery.type: single-node
+      xpack.security.enabled: "false"
+      ES_JAVA_OPTS: -Xms512m -Xmx512m
+      action.destructive_requires_name: "true"
+    volumes: [elasticsearch:/usr/share/elasticsearch/data]
+    ports: ["127.0.0.1:9200:9200"]
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fs http://localhost:9200/_cluster/health?wait_for_status=yellow&timeout=5s || exit 1"]
+      interval: 15s
+      timeout: 10s
+      retries: 20
+
+  logstash:
+    image: docker.elastic.co/logstash/logstash:8.15.3
+    restart: unless-stopped
+    environment:
+      LS_JAVA_OPTS: -Xms256m -Xmx256m
+      XPACK_MONITORING_ENABLED: "false"
+      PIPELINE_WORKERS: "1"
+    volumes:
+      - ./monitoring/elk/logstash/pipeline:/usr/share/logstash/pipeline:ro
+    depends_on:
+      # the index template must exist before the first log line is indexed
+      elk-setup: {condition: service_completed_successfully}
+
+  kibana:
+    image: docker.elastic.co/kibana/kibana:8.15.3
+    restart: unless-stopped
+    environment:
+      ELASTICSEARCH_HOSTS: http://elasticsearch:9200
+      SERVER_BASEPATH: ${KIBANA_BASE_PATH:-}
+      SERVER_REWRITEBASEPATH: ${KIBANA_REWRITE_BASE_PATH:-false}
+      TELEMETRY_OPTIN: "false"
+      NODE_OPTIONS: --max-old-space-size=512
+    ports: ["127.0.0.1:5601:5601"]
+    depends_on:
+      elasticsearch: {condition: service_healthy}
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fs http://localhost:5601${KIBANA_BASE_PATH:-}/api/status | grep -q '\"level\":\"available\"' || exit 1"]
+      interval: 15s
+      timeout: 10s
+      retries: 40
+
+  filebeat:
+    image: docker.elastic.co/beats/filebeat:8.15.3
+    restart: unless-stopped
+    user: root   # reads the Docker log files and socket
+    command: ["filebeat", "-e", "--strict.perms=false"]
+    volumes:
+      - ./monitoring/elk/filebeat/filebeat.yml:/usr/share/filebeat/filebeat.yml:ro
+      - /var/lib/docker/containers:/var/lib/docker/containers:ro
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+      - filebeat:/usr/share/filebeat/data
+    depends_on: [logstash]
+
+  elk-setup:
+    image: curlimages/curl:8.10.1
+    restart: "no"
+    environment:
+      KIBANA_URL: http://kibana:5601${KIBANA_BASE_PATH:-}
+      GRAFANA_PUBLIC_URL: ${GRAFANA_PUBLIC_URL:-http://localhost:3000/}
+    entrypoint: ["sh", "/setup/setup.sh"]
+    volumes: [./monitoring/elk/setup:/setup:ro]
+    depends_on:
+      elasticsearch: {condition: service_healthy}
+      kibana: {condition: service_healthy}
+
+volumes:
+  elasticsearch: {}
+  filebeat: {}

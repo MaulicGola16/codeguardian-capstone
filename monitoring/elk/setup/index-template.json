@@ -1,0 +1,44 @@
+{
+  "index_patterns": ["codeguardian-logs-*"],
+  "template": {
+    "settings": {
+      "number_of_shards": 1,
+      "number_of_replicas": 0,
+      "index.lifecycle.name": "codeguardian-logs"
+    },
+    "mappings": {
+      "dynamic": false,
+      "properties": {
+        "@timestamp": {"type": "date"},
+        "message": {"type": "text"},
+        "container": {"properties": {"name": {"type": "keyword"}}},
+        "app": {
+          "type": "object",
+          "dynamic": false,
+          "properties": {
+            "service": {"type": "keyword"},
+            "level": {"type": "keyword"},
+            "event": {"type": "keyword", "ignore_above": 512, "fields": {"text": {"type": "text"}}},
+            "logger": {"type": "keyword"},
+            "scan_id": {"type": "keyword"},
+            "trace_id": {"type": "keyword"},
+            "span_id": {"type": "keyword"},
+            "error_code": {"type": "keyword"},
+            "agent": {"type": "keyword"},
+            "step": {"type": "keyword"},
+            "tool": {"type": "keyword"},
+            "repo": {"type": "keyword"},
+            "path": {"type": "keyword"},
+            "event_type": {"type": "keyword"},
+            "security_event": {"type": "keyword"},
+            "duration_ms": {"type": "float", "ignore_malformed": true},
+            "tokens_in": {"type": "long", "ignore_malformed": true},
+            "tokens_out": {"type": "long", "ignore_malformed": true},
+            "exception": {"type": "text"}
+          }
+        }
+      }
+    }
+  },
+  "priority": 200
+}
