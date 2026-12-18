@@ -1,0 +1,247 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CodeGuardian AI architecture</title>
+<meta name="claude:search" content="A one-page architecture poster for CodeGuardian AI, a multi-agent pull-request security gate. Panels show users, security controls, infrastructure, the orchestrator with A2A agents and MCP servers, the RAG pipeline, the agentic scan workflow, CI/CD and the monitoring and observability stack. Styled like a system design diagram or architecture overview.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#f6f7fb,#0f1320);--panel:light-dark(#ffffff,#161b2b);--line:light-dark(#dfe3ee,#2a3148);
+--ink:light-dark(#141a2e,#e8ebf5);--mute:light-dark(#5a6178,#9aa3bd);--card:light-dark(#ffffff,#1c2236);
+--head:light-dark(#121a3a,#0a0f22);
+--blue:light-dark(#eef0ff,#1c2347);--blueb:light-dark(#b9c0f5,#3b4690);
+--green:light-dark(#ecfaf3,#11281f);--greenb:light-dark(#9fe0c0,#21664a);--greent:light-dark(#0b6b47,#7fdcb0);
+--orange:light-dark(#fff6ec,#2c2012);--orangeb:light-dark(#f6c592,#7a5224);--oranget:light-dark(#b4560c,#f3b06a);
+--violet:light-dark(#f6f2ff,#211a38);--violetb:light-dark(#cdbcf6,#5a4699);
+--teal:light-dark(#eaf7f9,#0f2629);--tealb:light-dark(#9ed6df,#2a6670);--tealt:light-dark(#0c6574,#86d3df)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 Inter,system-ui,sans-serif;overflow-x:clip}
+.wrap{max-width:1600px;margin:0 auto;padding:24px max(2.5vw,16px) 40px}
+header{background:var(--head);color:#fff;border-radius:14px;padding:22px 32px;margin-bottom:20px}
+header h1{margin:0;font-size:clamp(26px,3vw,38px);line-height:1.1;font-weight:700}
+header p{margin:8px 0 0;color:#c9cff0;font-size:16px}
+.grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,2.75fr) minmax(0,1fr);gap:18px;align-items:start}
+.col{display:grid;gap:18px}
+section{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px 18px}
+h2{margin:0 0 12px;font-size:17px;font-weight:600}
+.inner{border:1px solid var(--line);border-radius:10px;padding:14px 16px;display:grid;gap:13px}
+.inner b{display:block;font-weight:600}
+.inner span{color:var(--mute)}
+.sec p{margin:0}
+.sec b{display:inline;font-weight:600}
+.row{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(125px,1fr))}
+.c{background:var(--card);border:1px solid var(--line);border-radius:9px;padding:10px 12px;text-align:center}
+.c b{display:block;font-weight:600;font-size:15px}
+.c i{display:block;font-style:normal;color:var(--mute);font-size:13.5px}
+.c small{display:block;color:var(--mute);font-size:13px;margin-top:2px}
+.svc{background:var(--blue);border-color:var(--blueb)}
+.svcgrid{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,3fr) minmax(0,1.15fr);gap:14px}
+.agents{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.stack{display:grid;gap:12px;align-content:start}
+.hl{background:var(--card);border:1.5px solid var(--blueb)}
+.gw{background:var(--blue);border:1.5px solid var(--blueb)}
+.a2a{grid-column:1/-1;background:var(--violet);border-color:var(--violetb)}
+.mcp{background:var(--teal);border-color:var(--tealb)}
+.down{color:var(--mute);text-align:center;font-size:18px;line-height:1;margin:-4px 0}
+.flow{display:flex;align-items:stretch;gap:0}
+.flow .c{flex:1 1 0;display:flex;flex-direction:column;justify-content:center}
+.flow .ar{flex:0 0 26px;display:flex;align-items:center;justify-content:center;color:var(--mute);font-size:18px}
+.rag{background:var(--green);border-color:var(--greenb)}
+.rag h2{color:var(--greent)}
+.ag{background:var(--orange);border-color:var(--orangeb)}
+.ag h2{color:var(--oranget)}
+.tag{float:right;font-size:13px;color:var(--greent);font-weight:500}
+.bottom{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.25fr);gap:18px;margin-top:18px}
+.mon{background:var(--teal);border-color:var(--tealb)}
+.mon h2{color:var(--tealt)}
+.lanes{display:grid;gap:10px}
+.lane{display:grid;grid-template-columns:92px minmax(0,1fr);gap:10px;align-items:center}
+.lane>span{font-size:13.5px;color:var(--tealt);font-weight:600}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:12px;margin-top:12px}
+.k{background:var(--card);border:1px solid var(--line);border-radius:9px;padding:10px 12px}
+.k b{display:block;font-size:24px;font-weight:700;line-height:1.1}
+.k span{color:var(--mute);font-size:13.5px}
+footer{margin-top:16px;color:var(--mute);font-size:13.5px}
+@media(max-width:1180px){.grid{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.mid{grid-column:1/-1;order:-1}.bottom{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:820px){.grid{grid-template-columns:minmax(0,1fr)}.svcgrid{grid-template-columns:minmax(0,1fr)}.flow{flex-direction:column}.flow .ar{flex-basis:22px}.flow .ar::after{content:"↓"}.flow .ar{font-size:0}.flow .ar::after{font-size:18px}.lane{grid-template-columns:minmax(0,1fr)}header{padding:18px 20px}}
+@media(max-width:520px){.agents{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+<h1>CodeGuardian AI — complete architecture</h1>
+<p>Multi-agent PR security gate · LangGraph orchestrator · A2A agents · MCP tools · RAG · Docker Compose locally → Azure VM · full observability</p>
+</header>
+
+<div class="grid">
+<div class="col">
+<section>
+<h2>Users and roles</h2>
+<div class="inner">
+<div><b>Developer</b><span>Opens a pull request; gets a review, check run and approve / warn / block</span></div>
+<div><b>Security reviewer</b><span>Reads reports, marks findings fixed or false positive, overrides the gate</span></div>
+<div><b>Repository maintainer</b><span>Sets gate policy, override reviewers and scan limits</span></div>
+<div><b>On-call engineer</b><span>Dashboards, Slack alerts, runbooks, incident drills</span></div>
+<div><b>Read-only reviewer</b><span>Grafana Viewer login: sees dashboards, cannot edit</span></div>
+</div>
+</section>
+<section>
+<h2>Security (defence in depth)</h2>
+<div class="inner sec">
+<p><b>Edge</b> — Caddy HTTPS, IP allowlist on the VM, NSG with SSH from one IP</p>
+<p><b>API auth</b> — bearer token on the orchestrator API</p>
+<p><b>Webhooks</b> — GitHub HMAC signature check; bad signatures rejected and alerted</p>
+<p><b>Secrets</b> — .env only (git-ignored), mounted as files in containers, never logged</p>
+<p><b>Code scanning</b> — Semgrep, Bandit, secret scan, dependency audit via analysis-mcp</p>
+<p><b>Supply chain</b> — Gitleaks and pip-audit in CI; images scanned for secrets before Docker Hub</p>
+<p><b>AI guardrails</b> — scanned code treated as untrusted and escaped; prompt-injection attempts logged as security events</p>
+<p><b>Gate safety</b> — fail-closed: no decision means block; overrides need named reviewers</p>
+<p><b>Audit</b> — every scan, decision and alert in logs with scan_id and trace_id</p>
+</div>
+</section>
+</div>
+
+<div class="col mid">
+<section>
+<h2>Infrastructure — local: Docker Compose · cloud: Azure</h2>
+<div class="row">
+<div class="c"><b>LLM</b><i>Azure AI Foundry · gpt-4.1-mini</i></div>
+<div class="c"><b>Embeddings</b><i>text-embedding-3-large · 1536 dims</i></div>
+<div class="c"><b>Vector search</b><i>Azure AI Search</i></div>
+<div class="c"><b>Memory</b><i>Cosmos DB serverless · in-memory fallback</i></div>
+<div class="c"><b>Images</b><i>Docker Hub · 9 app images</i></div>
+<div class="c"><b>Host</b><i>Azure VM · Caddy HTTPS</i></div>
+</div>
+</section>
+
+<section class="svc-layer">
+<h2>Services layer — 9 containers, Docker Compose locally and on the Azure VM</h2>
+<div class="svcgrid">
+<div class="stack">
+<div class="c"><b>Demo UI and REST API</b><i>/ui · scans, reports, PRs, alerts</i></div>
+<div class="down">↓</div>
+<div class="c gw"><b>Orchestrator</b><i>LangGraph workflow · bearer token · webhook HMAC</i><small>Python · FastAPI</small></div>
+<div class="c"><b>GitHub webhooks</b><i>pull_request events</i></div>
+<div class="c"><b>Edge (cloud)</b><i>Caddy · TLS · /grafana · /kibana</i></div>
+</div>
+<div class="agents">
+<div class="c hl"><b>Scanner agent</b><i>plan_scan, scan_files</i><small>A2A · LangChain · RAG</small></div>
+<div class="c hl"><b>Validator agent</b><i>Confirms or rejects findings</i><small>A2A · RAG · memory</small></div>
+<div class="c hl"><b>Report agent</b><i>JSON and HTML report</i><small>A2A</small></div>
+<div class="c hl"><b>Report validator</b><i>Checks the report is complete</i><small>A2A</small></div>
+<div class="c hl"><b>PR gate agent</b><i>Approve, warn, block</i><small>A2A · fail-closed</small></div>
+<div class="c"><b>Memory store</b><i>Findings, feedback, runs</i><small>Cosmos DB</small></div>
+<div class="c a2a"><b>A2A protocol</b><i>Orchestrator calls each agent skill over A2A with the scan's trace context</i></div>
+</div>
+<div class="stack">
+<div class="c mcp"><b>repo-mcp</b><i>clone_repo, list_files, read_file, search_code</i></div>
+<div class="c mcp"><b>analysis-mcp</b><i>Semgrep, Bandit, secret scan, linter, dependency audit</i></div>
+<div class="c mcp"><b>github-mcp</b><i>PR diff and files, review, check runs, comments</i></div>
+</div>
+</div>
+</section>
+
+<section class="rag">
+<h2>RAG pipeline — rag/ (Python) <span class="tag">security_knowledge_search tool</span></h2>
+<div class="flow">
+<div class="c"><b>1. Knowledge sources</b><i>OWASP, CWE, language guides, org standards, fix patterns</i></div><div class="ar">→</div>
+<div class="c"><b>2. Chunking</b><i>Documents split with source and language</i></div><div class="ar">→</div>
+<div class="c"><b>3. Embeddings</b><i>text-embedding-3-large, 1536 dims</i></div><div class="ar">→</div>
+<div class="c"><b>4. Index</b><i>Azure AI Search, 106 chunks</i></div><div class="ar">→</div>
+<div class="c"><b>5. Retrieval</b><i>Top-4 passages, language filter</i></div><div class="ar">→</div>
+<div class="c"><b>6. Grounded use</b><i>Scanner and validator cite sources; results escaped as untrusted</i></div>
+</div>
+</section>
+
+<section class="ag">
+<h2>Agentic workflow — one scan, LangGraph state machine</h2>
+<div class="flow">
+<div class="c"><b>1. Trigger</b><i>PR webhook or scan from the UI</i></div><div class="ar">→</div>
+<div class="c"><b>2. Prepare repo</b><i>Clone or import via repo-mcp</i></div><div class="ar">→</div>
+<div class="c"><b>3. Plan and scan</b><i>Scanner picks files, runs analysers, LLM review with RAG</i></div><div class="ar">→</div>
+<div class="c"><b>4. Validate</b><i>Validator rejects false positives using memory and guidance</i></div><div class="ar">→</div>
+<div class="c"><b>5. Report</b><i>Build report, then report validator checks it</i></div><div class="ar">→</div>
+<div class="c"><b>6. Gate</b><i>Approve, warn or block; review and check run on GitHub</i></div>
+</div>
+</section>
+</div>
+
+<div class="col">
+<section>
+<h2>External integrations</h2>
+<div class="inner">
+<div><b>GitHub</b><span>Webhooks in; PR reviews, comments and check runs out</span></div>
+<div><b>Azure AI Foundry</b><span>Chat model and embeddings</span></div>
+<div><b>Azure AI Search</b><span>Security knowledge index</span></div>
+<div><b>Azure Cosmos DB</b><span>Memory: findings, feedback, scan runs</span></div>
+<div><b>Docker Hub</b><span>Public images maulic16/codeguardian-*</span></div>
+<div><b>Slack</b><span>Alert notifications, firing and resolved</span></div>
+<div><b>E-mail / Teams</b><span>Optional alert routes, off by default</span></div>
+</div>
+</section>
+<section>
+<h2>Quality and operations</h2>
+<div class="inner sec">
+<p><b>Tests</b> — pytest suite and Ruff on every push</p>
+<p><b>Evaluation</b> — scored scans of seeded repositories in evaluation/results</p>
+<p><b>Incident drill</b> — 4 injected faults; each alert detected well within the 5-minute target</p>
+<p><b>Runbook</b> — one entry per alert, linked from Slack and the app</p>
+<p><b>As code</b> — dashboards, alert rules, Kibana objects and compose files in the repo</p>
+<p><b>SLOs</b> — availability, PR decided within 5 minutes, scans without system error, LLM success</p>
+</div>
+</section>
+</div>
+</div>
+
+<div class="bottom">
+<section>
+<h2>CI/CD and DevSecOps</h2>
+<div class="flow">
+<div class="c"><b>Code</b><i>GitHub · main</i></div><div class="ar">→</div>
+<div class="c"><b>Lint and test</b><i>GitHub Actions · Ruff, pytest</i></div><div class="ar">→</div>
+<div class="c"><b>Scan</b><i>Gitleaks, pip-audit</i></div><div class="ar">→</div>
+<div class="c"><b>Containerize</b><i>9 images to Docker Hub</i></div><div class="ar">→</div>
+<div class="c"><b>Deploy</b><i>Compose locally → Azure VM (start.sh pulls)</i></div>
+</div>
+</section>
+
+<section class="mon">
+<h2>Monitoring and observability — all in containers</h2>
+<div class="lanes">
+<div class="lane"><span>Signals</span><div class="row">
+<div class="c"><b>Metrics</b><i>OpenTelemetry cg_* · /metrics</i></div>
+<div class="c"><b>Logs</b><i>JSON with scan_id, trace_id</i></div>
+<div class="c"><b>Traces</b><i>OTLP · one trace per scan</i></div>
+</div></div>
+<div class="lane"><span>Collect</span><div class="row">
+<div class="c"><b>Prometheus</b><i>27 targets · blackbox, node, cAdvisor</i></div>
+<div class="c"><b>Loki</b><i>via Promtail</i></div>
+<div class="c"><b>Elasticsearch</b><i>Filebeat → Logstash</i></div>
+<div class="c"><b>Tempo</b><i>traces</i></div>
+</div></div>
+<div class="lane"><span>View</span><div class="row">
+<div class="c"><b>Grafana</b><i>5 dashboards · Explore · log ↔ trace links</i></div>
+<div class="c"><b>Kibana</b><i>Logs dashboard · open trace in Grafana</i></div>
+</div></div>
+<div class="lane"><span>Alert</span><div class="row">
+<div class="c"><b>14 alert rules</b><i>Prometheus</i></div>
+<div class="c"><b>Alertmanager</b><i>Group and route</i></div>
+<div class="c"><b>Slack · app Alerts page</b><i>E-mail / Teams optional</i></div>
+</div></div>
+</div>
+<div class="kpis">
+<div class="k"><b>20–157 s</b><span>alert detection in drills (target 5 min)</span></div>
+<div class="k"><b>27 / 27</b><span>Prometheus targets up</span></div>
+<div class="k"><b>1,055 spans</b><span>in one scan's trace</span></div>
+</div>
+</section>
+</div>
+<footer>CodeGuardian AI capstone · figures from the local stack and incident drills on 18 Dec 2026.</footer>
+</div>
+</body>
+</html>
