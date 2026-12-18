@@ -40,6 +40,9 @@ import httpx
 
 OUT = Path("evaluation/results/drill")
 COMPOSE = ["-f", "docker-compose.yml", "-f", "docker-compose.monitoring.yml"]
+# Keep the ELK logging overrides when that stack runs, so recreated containers stay in Kibana.
+if Path("docker-compose.elk.yml").exists():
+    COMPOSE += ["-f", "docker-compose.elk.yml"]
 
 
 def env_value(name: str) -> str:
@@ -239,7 +242,8 @@ class Drill:
         )
         time.sleep(10)
         statuses = []
-        for _ in range(2):
+        # Each scan fails on its first model call; LLMErrors needs more than 3 in 10 minutes.
+        for _ in range(5):
             sid = self.scan(files=["shop/db.py"])
             if sid:
                 st = self.wait_scan(sid)

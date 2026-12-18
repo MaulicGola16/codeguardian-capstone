@@ -5,7 +5,7 @@
 #
 #   Prometheus   metrics from every service (/metrics on :9464), exporters, alert rules
 #   Alertmanager routes alerts: to the orchestrator (shown in the UI) and, if configured,
-#                to e-mail (ALERT_EMAIL_*) and/or a Microsoft Teams webhook (TEAMS_WEBHOOK_URL)
+#                to e-mail (ALERT_EMAIL_*) and/or a Microsoft Teams webhook (TEAMS_WEBHOOK_URL) and/or Slack (SLACK_WEBHOOK_URL)
 #   Grafana      dashboards (provisioned) over Prometheus, Loki and Tempo
 #   Loki         logs: Promtail ships every container's JSON log lines
 #   Tempo        traces: one trace per scan across all services (OTLP from each service)
@@ -63,6 +63,8 @@ services:
       ALERT_SMTP_USER: ${ALERT_SMTP_USER:-}
       ALERT_SMTP_PASSWORD: ${ALERT_SMTP_PASSWORD:-}
       TEAMS_WEBHOOK_URL: ${TEAMS_WEBHOOK_URL:-}
+      SLACK_WEBHOOK_URL: ${SLACK_WEBHOOK_URL:-}
+      GRAFANA_PUBLIC_URL: ${GRAFANA_PUBLIC_URL:-http://localhost:3000/}
     volumes:
       - ./monitoring/alertmanager:/etc/alertmanager:ro
       - alertmanager:/alertmanager

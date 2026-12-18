@@ -1,0 +1,24 @@
+{{/* Slack message for CodeGuardian alerts (used by slack_configs in entrypoint.sh). */}}
+
+{{ define "cg.slack.color" -}}
+{{ if eq .Status "resolved" }}good{{ else if eq .CommonLabels.severity "sev1" }}danger{{ else }}warning{{ end }}
+{{- end }}
+
+{{ define "cg.slack.title" -}}
+{{ if eq .Status "resolved" }}:white_check_mark: RESOLVED{{ else }}:rotating_light: FIRING{{ end }}: {{ .CommonLabels.alertname }}
+{{- with .CommonLabels.severity }} ({{ . }}){{ end }}
+{{- with .CommonLabels.service }} on {{ . }}{{ end }}
+{{- end }}
+
+{{ define "cg.slack.text" -}}
+{{ range .Alerts -}}
+*{{ .Annotations.summary }}*
+{{- with .Labels.service }}
+• Service: `{{ . }}`{{ end }}
+{{- with .Labels.severity }}
+• Severity: `{{ . }}`{{ end }}
+• Started: {{ .StartsAt.Format "2006-01-02 15:04 UTC" }}{{ if eq .Status "resolved" }} · Resolved: {{ .EndsAt.Format "15:04 UTC" }}{{ end }}
+{{- with .Annotations.runbook }}
+• Runbook: <https://github.com/MaulicGola16/codeguardian-capstone/blob/main/{{ . }}|{{ . }}>{{ end }}
+{{ end -}}
+{{- end }}
